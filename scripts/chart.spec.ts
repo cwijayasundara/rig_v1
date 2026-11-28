@@ -36,10 +36,11 @@ test('chart done lists every step the chart skipped and fails until the artifact
   chart1()
   const r = sdlc(repo, ['chart', 'done', '1'])
   assert.notEqual(r.code, 0)
-  for (const m of ['testplan/plan.md', 'testplan/cases.md', 'testplan/data', 'chart-review.md', 'sprint-1/plan.md']) assert.match(r.stderr + r.stdout, new RegExp(`missing [^\\n]*${m.replace('.', '\\.')}`))
+  for (const m of ['testplan/cases.md', 'chart-review.md', 'sprint-1/plan.md']) assert.match(r.stderr + r.stdout, new RegExp(`missing [^\\n]*${m.replace('.', '\\.')}`))
+  assert.doesNotMatch(r.stderr + r.stdout, /missing [^\n]*testplan\/(plan\.md|data)/, 'tier S skips testplan/plan.md and testplan/data')
   assert.doesNotMatch(r.stderr + r.stdout, /missing [^\n]*approval\.md/, 'approval.md is written by chart summary, which runs after chart done')
-  write(repo, `${P}/sprints/sprint-1/testplan/plan.md`, '# plan\n')
-  assert.doesNotMatch(sdlc(repo, ['chart', 'done', '1']).stderr, /missing [^\n]*testplan\/plan\.md/)
+  write(repo, `${P}/sprints/sprint-1/testplan/cases.md`, '# cases\n')
+  assert.doesNotMatch(sdlc(repo, ['chart', 'done', '1']).stderr, /missing [^\n]*testplan\/cases\.md/)
 })
 
 test('the digest changes when a sprint file is edited, added or removed, and not for another sprint intent', () => {

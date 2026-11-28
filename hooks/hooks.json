@@ -92,7 +92,7 @@
         ]
       },
       {
-        "matcher": "Read|Grep|Glob|Edit|Write|MultiEdit|Bash",
+        "matcher": "Read|Grep|Glob|Edit|Write|MultiEdit",
         "hooks": [
           {
             "type": "command",

@@ -238,6 +238,16 @@ test('approve without a recorded decision regenerates the page, prints its path 
   assert.ok(!fs.existsSync(path.join(repo, `${S}/approval.json`)))
 })
 
+// rig_v1_test 2026-11-28: the hook tried the typed chart approval, was refused for want of a decision and told the model to stop, so the question
+// the same refusal asked for was never put and no chart could be approved.
+test('a typed /rig:approve chart-N is left to the skill\'s question: the hook neither approves nor tells the model to stop', () => {
+  cleanChart()
+  for (const prompt of ['/rig:approve chart-1', '/rig-approve chart-1']) assert.equal(hook(repo, 'prompt-submit', { prompt }).stdout, '', prompt)
+  assert.equal(decide(APPROVE).code, 0)
+  assert.equal(hook(repo, 'prompt-submit', { prompt: '/rig:approve chart-1' }).stdout, '', 'an earlier yes: the skill asks again, and Not approved must leave nothing')
+  assert.ok(!fs.existsSync(path.join(repo, `${S}/approval.json`)))
+})
+
 test('--ask never approves, and asks for one decision even when the chart has only the fallback look-at point', () => {
   cleanChart(false)
   const r = approve('--ask')

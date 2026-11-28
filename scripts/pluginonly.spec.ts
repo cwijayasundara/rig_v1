@@ -10,11 +10,12 @@ import { makeRepo, sdlc, write } from './testkit.ts'
 const has = (repo: string, rel: string): boolean => fs.existsSync(path.join(repo, rel))
 const settings = (repo: string): Record<string, any> => JSON.parse(fs.readFileSync(path.join(repo, '.claude/settings.json'), 'utf8'))
 
-test('init --plugin installs the checker and permissions but no skills, agents or settings hooks', () => {
+test('init --plugin installs git hooks and permissions with zero vendored .rig/bin scripts, skills, agents or settings hooks', () => {
   const repo = makeRepo()
   const r = sdlc(repo, ['init', '--plugin'])
   assert.equal(r.code, 0, r.stderr)
-  assert.ok(has(repo, '.rig/bin/sdlc.ts'))
+  assert.equal(has(repo, '.rig/bin/sdlc.ts'), false)
+  assert.ok(has(repo, '.rig/githooks/pre-commit'))
   assert.equal(has(repo, '.claude/commands'), false)
   assert.equal(has(repo, '.claude/skills/rig-start'), false)
   assert.equal(has(repo, '.claude/agents'), false)
@@ -31,6 +32,7 @@ test('init --plugin removes the standalone copy an earlier init --full wrote, ke
   write(repo, '.claude/settings.json', JSON.stringify(s))
   const r = sdlc(repo, ['init', '--plugin'])
   assert.equal(r.code, 0, r.stderr)
+  assert.equal(has(repo, '.rig/bin/sdlc.ts'), false)
   assert.equal(has(repo, '.claude/commands/rig/start.md'), false)
   assert.equal(has(repo, '.claude/agents/rig-evaluator.md'), false)
   assert.equal(has(repo, '.claude/commands/rig/chart.md'), true, 'an edited file stays')
