@@ -28,7 +28,7 @@ The biggest lever is **bounded context**. Everything below follows from that.
 4. **Deterministic checks decide; models advise.** Sensors, red-proof and secrets are scripts at zero tokens; one advisory review per change.
 5. **Local equals CI.** One `check` entry point serves Stop, git hooks and CI. CI judges a PR with the base branch's checker and config, so a PR cannot weaken its own judge.
 6. **Bounded loops.** Stop blocks are capped; past a cap the finding goes to `unresolved.json`.
-7. **Cadence follows the model's grade.** `.rig/sensors.json` maps each model family to `continuous` or `final`. Haiku and Sonnet run in-session sensors continuously; Opus keeps only the always-on built-ins in session, and commit, CI and nightly sensors run in full for every model.
+7. **Cadence follows the model's grade.** `.rig/sensors.json` maps each model family to `continuous` or `final`. By default Haiku, Sonnet and Opus all run in-session sensors continuously; a repo can set a family to `final` to keep only the always-on built-ins in session, while commit, CI and nightly sensors run in full for every model.
 8. **Every step ends with the next command.**
 
 ## 3. Architecture

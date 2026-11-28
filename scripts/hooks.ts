@@ -76,6 +76,7 @@ function hookAgentDone(input: HookInput): void {
 }
 
 // Holdout cases stay hidden once their sprint's chart is approved (and not stale); it fails closed: a throw denies.
+// On Edit/Write/MultiEdit that pass the guard, inject any unseen matching guides before the file is written.
 function hookHoldoutGuard(input: HookInput): void {
   if (!exists(SDLC)) return
   const deny = (r: string): void => out(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: r } }))
@@ -84,8 +85,16 @@ function hookHoldoutGuard(input: HookInput): void {
   try {
     const locked = (n: number | null): boolean => (n === null ? sprintsOnDisk() : [n]).some(m => chartState(m).state === 'approved')
     const reason = holdoutDenied(input, locked)
-    if (reason) deny(reason)
-  } catch { deny(hidden()) }
+    if (reason) return deny(reason)
+  } catch { return deny(hidden()) }
+  if (input.tool_name === 'Edit' || input.tool_name === 'Write' || input.tool_name === 'MultiEdit') {
+    const file = String(input.tool_input?.file_path ?? '')
+    const rel = file ? relPosix(file) : ''
+    if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) {
+      const guide = guidesFor(rel, input.session_id ?? 'default')
+      if (guide) out(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: guide } }))
+    }
+  }
 }
 
 function readStdin(): HookInput {

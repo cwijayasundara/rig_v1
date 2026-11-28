@@ -67,17 +67,17 @@ const transcript = (model: string) => {
   fs.writeFileSync(f, JSON.stringify({ type: 'assistant', message: { model } }) + '\n')
   return f
 }
-const failing = () => registry({ sensors: [sensor('unit', 'turn', 'node -e "process.exit(3)"')] })
+const failing = (policy?: Record<string, string>) => registry({ ...(policy ? { policy } : {}), sensors: [sensor('unit', 'turn', 'node -e "process.exit(3)"')] })
 
 test('under the final policy Stop skips command sensors', () => {
-  failing()
+  failing({ opus: 'final' })
   hook(repo, 'model-switch', { session_id: 's1', to_model: 'claude-opus-5-5' })
   turn()
   assert.doesNotMatch(stop().stdout, /unit/)
 })
 
 test('the transcript gives the model when no hook recorded one', () => {
-  failing()
+  failing({ opus: 'final' })
   turn()
   assert.doesNotMatch(stop({ transcript_path: transcript('claude-opus-5-5') }).stdout, /unit/)
   turn()
@@ -85,14 +85,14 @@ test('the transcript gives the model when no hook recorded one', () => {
 })
 
 test('a recorded switch beats the transcript', () => {
-  failing()
+  failing({ opus: 'final' })
   hook(repo, 'model-switch', { session_id: 's1', to_model: 'claude-sonnet-5-5' })
   turn()
   assert.match(stop({ transcript_path: transcript('claude-opus-5-5') }).stdout, /unit failed/)
 })
 
 test('a tree judged under the final policy is judged again with commands after a switch back', () => {
-  failing()
+  failing({ opus: 'final' })
   hook(repo, 'model-switch', { session_id: 's1', to_model: 'claude-opus-5-5' })
   turn()
   assert.doesNotMatch(stop().stdout, /unit/)
@@ -101,7 +101,7 @@ test('a tree judged under the final policy is judged again with commands after a
 })
 
 test('the final policy still blocks secrets at Stop', () => {
-  registry({ sensors: [] })
+  registry({ policy: { opus: 'final' }, sensors: [] })
   hook(repo, 'model-switch', { session_id: 's1', to_model: 'claude-opus-5-5' })
   hook(repo, 'prompt-submit', {})
   write(repo, 'src/k.js', 'export const k = "AKIAABCDEFGHIJKLMNOP"\n')
@@ -120,7 +120,7 @@ test('an edit sensor runs on the edited source file and blocks with its guide an
 })
 
 test('edit sensors skip non-source files, advisory sensors and the final policy', () => {
-  registry({ sensors: [sensor('lint', 'edit', 'node -e "process.exit(4)" {files}'), sensor('soft', 'edit', 'node -e "process.exit(5)" {files}', { blocks: false })] })
+  registry({ policy: { opus: 'final' }, sensors: [sensor('lint', 'edit', 'node -e "process.exit(4)" {files}'), sensor('soft', 'edit', 'node -e "process.exit(5)" {files}', { blocks: false })] })
   turn('docs/notes.md')
   assert.equal(hook(repo, 'post-edit', { session_id: 's1', tool_input: { file_path: path.join(repo, 'docs/notes.md') } }).code, 0)
   hook(repo, 'model-switch', { session_id: 's1', to_model: 'claude-opus-5-5' })
@@ -143,7 +143,7 @@ test('model-role warns about the main thread and about an evaluator on the wrong
 test('SessionStart records the model and states the policy', () => {
   registry({ sensors: [] })
   const ctx = JSON.parse(hook(repo, 'session-start', { session_id: 's1', source: 'startup', model: 'claude-opus-5-5' }).stdout).hookSpecificOutput.additionalContext
-  assert.match(ctx, /rig policy: final checks for claude-opus-5-5 \(build on sonnet, evaluate on opus\)/)
+  assert.match(ctx, /rig policy: continuous checks for claude-opus-5-5 \(build on sonnet, evaluate on opus\)/)
   const state = JSON.parse(fs.readFileSync(path.join(repo, '.rig/state/model.json'), 'utf8'))
   assert.equal(state.sessions.s1.model, 'claude-opus-5-5')
 })
@@ -211,7 +211,7 @@ test('edit sensors share one budget, so slow ones cannot outrun the hook', () =>
 })
 
 test('a model switch with no session id is still read back', () => {
-  failing()
+  failing({ opus: 'final' })
   hook(repo, 'model-switch', { to_model: 'claude-opus-5-5' })
   hook(repo, 'prompt-submit', {})
   write(repo, 'src/x.js', `export const x = ${++n}\n`)
@@ -231,4 +231,21 @@ test('SessionStart tells the model to read and write with tools and run one comm
   const ctx = JSON.parse(hook(repo, 'session-start', { session_id: 's1' }).stdout).hookSpecificOutput.additionalContext
   assert.match(ctx, /read files with Read, Grep and Glob and change them with Edit or Write/)
   assert.match(ctx, /run each command as its own Bash call \(no `cd`, pipes, redirects, `&&`, `;` or heredocs\)/)
+})
+
+test('Opus runs edit and turn sensors continuously by default with no active change', () => {
+  registry({ sensors: [sensor('lint', 'edit', 'node -e "process.exit(4)" {files}'), sensor('unit', 'turn', 'node -e "process.exit(3)"')] })
+  hook(repo, 'model-switch', { session_id: 's1', to_model: 'claude-opus-5-5' })
+  turn()
+  assert.equal(hook(repo, 'post-edit', { session_id: 's1', tool_input: { file_path: path.join(repo, 'src/x.js') } }).code, 2)
+  assert.match(stop().stdout, /unit failed/)
+})
+
+test('PreToolUse injects matching guides before the first edit and PostToolUse does not duplicate them', () => {
+  registry({ sensors: [] })
+  const pre = hook(repo, 'holdout-guard', { session_id: 's1', tool_name: 'Edit', tool_input: { file_path: path.join(repo, 'src/x.js') } })
+  const ctx = JSON.parse(pre.stdout).hookSpecificOutput.additionalContext as string
+  assert.match(ctx, /Engineering rules/)
+  turn()
+  assert.equal(hook(repo, 'post-edit', { session_id: 's1', tool_input: { file_path: path.join(repo, 'src/x.js') } }).stdout, '')
 })

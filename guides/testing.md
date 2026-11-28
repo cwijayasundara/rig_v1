@@ -6,9 +6,9 @@ why: agent-written tests often pass without proving anything, and tests are the 
 # Testing rules (read before editing tests)
 
 ## Iron rules
-1. **Red first.** Write the test and run it with `sdlc.ts run --expect-fail -- "<cmd>"`. See it fail for the right reason before writing code. Ship recomputes this against the base.
+1. **Red first.** Write the test and see it fail for the right reason before writing code (when working under a `/rig:start` change, run it with `sdlc.ts run --expect-fail -- "<cmd>"`; ship recomputes this against the base).
 2. **Test behaviour, not implementation.** Assert on outputs, state and observable effects through the public interface, never on private calls.
-3. **One reason to fail.** Each test pins one behaviour and its name says which, with the B-number: `B3 rejects an empty key`.
+3. **One reason to fail.** Each test pins one behaviour and its name says which (when working under a `/rig:start` change, include the B-number: `B3 rejects an empty key`).
 4. **Edges and errors are behaviours.** Empty, boundary, malformed, duplicate and failure paths each get a case when the intent covers them.
 5. **Never weaken a test to get green.** No skip, only, xfail, deleted assertions or lowered thresholds. Fix the code. The sensors block these.
 6. **Fake only at the boundary.** Use real objects inside your code; fake I/O, network, clock and randomness at the edge.

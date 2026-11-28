@@ -36,7 +36,7 @@ const BUILTIN_DEFAULTS: Record<BuiltinId, Base> = {
   'model-role': { cadence: 'turn', blocks: false, guide: `Build on the build model; leave diff review to the ${skillRef('pr')} reviewer; the evaluator agent reviews charts, plans and test plans.` },
 }
 const GENERIC_TESTS = ['**/test/**', '**/tests/**', '**/__tests__/**']
-const DEFAULT_POLICY: Policy = { haiku: 'continuous', sonnet: 'continuous', opus: 'final', default: 'continuous' }
+const DEFAULT_POLICY: Policy = { haiku: 'continuous', sonnet: 'continuous', opus: 'continuous', default: 'continuous' }
 const SENSOR_KEYS = ['id', 'cmd', 'builtin', 'cadence', 'blocks', 'count', 'guide', 'timeoutMs', 'enabled', 'options', 'ratchet']
 const TOP_KEYS = ['stack', 'gates', 'humanApproval', 'risk', 'contracts', 'holdout', 'mutation', 'proof', 'models', 'paths', 'sensors', 'policy', 'knownRed']
 const KEBAB = /^[a-z0-9]+(?:-[a-z0-9]+)*$/

@@ -11,7 +11,7 @@ test('empty text gives the default registry with every built-in', () => {
   assert.deepEqual(registry.sensors.map(s => s.id), [...BUILTIN_IDS])
   assert.ok(registry.sensors.every(s => s.builtin === true && s.enabled && s.guide.length > 0))
   assert.deepEqual(registry.models, { build: 'sonnet', evaluate: 'opus', design: 'sonnet', light: { build: 'haiku', evaluate: 'sonnet' }, full: { build: 'sonnet', evaluate: 'opus' } })
-  assert.deepEqual(registry.policy, { haiku: 'continuous', sonnet: 'continuous', opus: 'final', default: 'continuous' })
+  assert.deepEqual(registry.policy, { haiku: 'continuous', sonnet: 'continuous', opus: 'continuous', default: 'continuous' })
   assert.deepEqual(registry, defaultRegistry())
 })
 
@@ -73,7 +73,7 @@ test('model ids map to policy families; unknown, empty and null map to default',
   assert.equal(modelFamily('claude-opus-5-5[1m]', r.policy), 'opus')
   assert.equal(modelFamily('HAIKU', r.policy), 'haiku')
   for (const m of ['claude-fable-5-1', '', null, undefined]) assert.equal(modelFamily(m, r.policy), 'default')
-  assert.equal(policyMode(r, 'claude-opus-5-5'), 'final')
+  assert.equal(policyMode(r, 'claude-opus-5-5'), 'continuous')
   assert.equal(policyMode(r, 'claude-sonnet-5-5'), 'continuous')
   assert.equal(policyMode(r, null), 'continuous')
 })
