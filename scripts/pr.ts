@@ -24,7 +24,7 @@ import { untestedAcs } from './actrace.ts'
 import { routeReview, recordAdditions } from './carry.ts'
 import { readFreeze } from './testfreeze.ts'
 import { setDraft, draftLine, draftSecrets } from './draft.ts'
-import { wikiSync } from './wiki.ts'
+import { wikiSync, wikiSyncAsync } from './wiki.ts'
 
 const ghLast = (text: string): string => text.trim().split('\n').at(-1) ?? ''
 const URL_RE = /^https?:\/\//
@@ -132,9 +132,20 @@ export function cmdPr(args: Args): void {
   const wrote = typeof sprint === 'number' && !busy ? [writePlan(sprint, [slug, ...prOpen])] : []
   // Review items and additions are written into the carried files, the backlog and the intent before the commit; the PR carries just those.
   wrote.push(...routeReview(slug).files, ...recordAdditions(slug).files)
+  // When the last intent of a sprint ships, flip "(sprint N, planned)" to "(sprint N, built)" in architecture.md so the living doc stays current.
+  if (typeof sprint === 'number' && !busy && !draft) {
+    const archRel = '.rig/product/architecture.md', archAbs = path.join(ROOT, archRel)
+    if (exists(archAbs)) {
+      const before = read(archAbs), after = before.replaceAll(`(sprint ${sprint}, planned)`, `(sprint ${sprint}, built)`)
+      if (after !== before) { fs.writeFileSync(archAbs, after); wrote.push(archRel) }
+    }
+  }
   // The code wiki ships with the change. Synced here, not by a step of the pr skill a run can skip (2026-11-23 rig_v1_test: four changes
   // shipped by `S pr` alone and the repo had no wiki). Warn-only; `--no-wiki` or RIG_WIKI=off skips it (the specs, a run with no model).
-  if (args.opt['no-wiki'] === undefined && process.env.RIG_WIKI !== 'off') out(wikiSync(ROOT, optString(args, 'wiki-usd') ?? '1'))
+  if (!args.opt.draft && args.opt['no-wiki'] === undefined && process.env.RIG_WIKI !== 'off' && exists(path.join(ROOT, '.rig', 'wiki.json'))) {
+    const usd = optString(args, 'wiki-usd') ?? '1'
+    out(args.opt['sync-wiki'] || process.env.RIG_WIKI === 'sync' ? wikiSync(ROOT, usd) : wikiSyncAsync(ROOT, usd))
+  }
   const files = changeFiles(slug, wrote)
   const left = dirtyFiles().filter(isHarnessPath)
   if (left.length) out(`pr ${slug}: left out ${left.length} vendored harness file(s) (${left.slice(0, 3).join(', ')}${left.length > 3 ? ', ...' : ''}); they look like an uncommitted ${skillRef('upgrade')}: commit them on their own branch`)
@@ -148,6 +159,11 @@ export function cmdPr(args: Args): void {
   if (git(['commit', '-q', '--no-verify', '-m', message]) === null) { undo(false); fail('git commit failed') }
   // The review's fix wave re-activates the change so the hooks guard it; its follow-up ends it. Another active change stays.
   if (!followUp || activeSlug() === slug) setActive(null)
+  const aRows = agentRows(slug)
+  if (aRows.length) {
+    const toks = aRows.reduce((n, r) => n + (r.tokens ?? 0), 0), mins = Math.round(aRows.reduce((n, r) => n + (r.ms ?? 0), 0) / 6000) / 10
+    out(`metrics ${slug}: ${aRows.length} agent launch(es), ${toks} tokens, ${mins} min (run 'sdlc.ts report' for the full scorecard)`)
+  }
   const next = readyAfter(slug)
   if (!remote) return out(`pr ${slug}: committed on ${branch}${followUp ? ' (follow-up)' : ''}; no origin remote, local only. Next: merge ${branch} into ${trunkName()}${next[0] ? `, then ${next[0]}` : ''}`)
   const retry = `gh pr create --title ${JSON.stringify(title)} --body-file .rig/changes/${slug}/pr-body.md`

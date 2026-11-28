@@ -72,6 +72,8 @@ const runsFile = (slug: string): string => path.join(CHANGES, slug, 'evidence', 
 
 // Appends the row and returns its id, `r<n>` with n one past the highest id of the change's ledger; the id is stored on the line.
 export function recordRun(slug: string, row: RunRow): string {
+  // Once pr.md is committed, post-PR checks must not dirty evidence/runs.jsonl and block git checkout/merge.
+  if (fs.existsSync(path.join(CHANGES, slug, 'pr.md'))) return 'r0'
   fs.mkdirSync(path.dirname(runsFile(slug)), { recursive: true })
   // One past the highest id on the ledger (not the line count), so a removed line never makes an id repeat.
   const lines = fs.existsSync(runsFile(slug)) ? fs.readFileSync(runsFile(slug), 'utf8').split('\n').filter(Boolean) : []

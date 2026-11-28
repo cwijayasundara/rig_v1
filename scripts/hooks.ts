@@ -21,7 +21,7 @@ import { recordHuman, questionsAsked } from './humanload.ts'
 import { runCommand } from './runs.ts'
 import { holdoutDenied, hidden } from './holdout.ts'
 import { generatedDenied, recordDecision } from './approvalsummary.ts'
-import { chartState } from './chart.ts'
+import { CHART_RE, chartState } from './chart.ts'
 import { sprintsOnDisk } from './product.ts'
 import { policyMode, modelFamily, activeSensors, commandFor, contractGlobs, ALWAYS_ON, type Registry, type Mode } from './registry.ts'
 import { contractsTouched } from './contracts.ts'
@@ -158,6 +158,7 @@ function hookPostEdit(input: HookInput): void {
   let guide: string | undefined
   if (exists(SDLC)) {
     const rel = relPosix(file)
+    if (rel.startsWith('..') || path.isAbsolute(rel)) return
     updateGate(g => { g.tool = pushUnique(g.tool, rel) })
     const { registry } = loadConfig()
     if (modeNow(registry, input).mode === 'continuous') {
@@ -191,14 +192,15 @@ function summarize(findings: Finding[]): GateSummary {
 // The person typed /rig:approve <target> (the old /rig-approve spelling is still read): a hook sees only what the person typed, never a model's tool call, so this is
 // as human-only as the skill, and it works in a session that started before the skill was installed. A bare command is left to the
 // skill, which asks what to approve; approving here first would make its Cancel undo nothing. The model is told to carry on with
-// /rig:build, so the build starts without a second command.
+// /rig:build, so the build starts without a second command. A chart (chart-N) is the skill's too: it is approved by the person's answer to the
+// skill's one question, so approving here can only be refused, and the refusal's "stop" kept that question from being asked.
 function runSdlc(args: string[], human = false): { code: number; text: string } {
   const r = spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', process.argv[1] ?? '', ...args], { encoding: 'utf8', env: { ...process.env, ...(human ? { SDLC_HUMAN: '1' } : {}) } })
   return { code: r.status ?? 1, text: `${r.stdout}${r.stderr}`.trim() }
 }
 function approveTyped(typedArgs: string): void {
   const slug = typedArgs.trim().split(/\s+/).filter(Boolean)[0]
-  if (!slug) return
+  if (!slug || CHART_RE.test(slug)) return
   const say = (text: string): void => out(JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: text } }))
   const r = runSdlc(['approve', slug], true)
   say(`rig: the person typed ${skillRef('approve')} and rig ${r.code === 0 ? 'recorded it' : 'refused it'}:\n${r.text}\nTell them the result in one line${r.code === 0 ? `, then continue with ${skillRef('build')} ${slug}` : ' and stop'}. Do not run ${skillRef('approve')} or sdlc.ts approve yourself.`)

@@ -2,6 +2,7 @@
 // and claim review call a model, through a Runner. Staleness is a warning: no subcommand fails because a page is stale.
 import fs from 'node:fs'
 import path from 'node:path'
+import { spawn } from 'node:child_process'
 import { ROOT, out, fail, gitIn, writeAtomic, usdOpt, skillRef, type Args } from './core.ts'
 import { claudeRunner, planConfig, buildPage, reviewPage, estimateUsd, type Runner } from './wikigen.ts'
 import { parseWikiConfig, slugOf, snapshot, wikiStatus, type WikiConfig, type WikiPage, type WikiState } from './wikistate.ts'
@@ -280,6 +281,25 @@ export function wikiCommand(root: string, args: Args, run: Runner): WikiResult {
 
 // What `pr` runs before it commits, so the wiki ships with every change whoever drives it. Never throws, never fails.
 export const wikiSync = (root: string, maxUsd: string, run: Runner = claudeRunner()): string => cmdSync(root, { pos: ['sync'], opt: { 'max-usd': maxUsd } }, run).text
+
+// Detached background wiki sync: returns immediately, coalesces concurrent runs via .rig/.wiki.lock, logs to .rig/wiki.log.
+export function wikiSyncAsync(root: string, maxUsd = '1'): string {
+  const rigDir = path.join(root, '.rig')
+  fs.mkdirSync(rigDir, { recursive: true })
+  const lock = path.join(rigDir, '.wiki.lock')
+  if (fs.existsSync(lock) && Date.now() - fs.statSync(lock).mtimeMs < 600_000) {
+    return 'wiki: sync already running in background (.rig/.wiki.lock)'
+  }
+  fs.writeFileSync(lock, `${process.pid} ${new Date().toISOString()}\n`)
+  const logFd = fs.openSync(path.join(rigDir, 'wiki.log'), 'a')
+  const entry = process.argv[1] || path.join(root, '.rig', 'bin', 'sdlc.ts')
+  const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', entry, 'wiki', 'sync', '--max-usd', maxUsd], {
+    cwd: root, detached: true, stdio: ['ignore', logFd, logFd],
+  })
+  child.unref()
+  fs.closeSync(logFd)
+  return `wiki: async sync started in background (pid ${child.pid ?? 'unknown'}, log .rig/wiki.log)`
+}
 
 export function cmdWiki(args: Args, run: Runner = claudeRunner()): void {
   const r = wikiCommand(ROOT, args, run)

@@ -26,7 +26,7 @@ import { cmdCarry } from './carry.ts'
 import { treeStamp } from './stamp.ts'
 import { declareStack } from './stackinit.ts'
 import { cmdSync } from './sync.ts'
-import { cmdWiki } from './wiki.ts'
+import { cmdWiki } from './wiki.ts'; import { cmdDream } from './dream.ts'
 import { cmdLearn } from './learn.ts'
 import { cmdReport } from './report.ts'
 import { cmdArch, layerState, layerStateText } from './arch.ts'
@@ -467,7 +467,7 @@ const COMMANDS: Record<string, (args: Args) => void> = {
   checklist: cmdChecklist,
   waive: cmdWaive,
   sensors: () => cmdSensors(),
-  wiki: args => cmdWiki(args),
+  wiki: args => cmdWiki(args), dream: args => cmdDream(args),
   learn: args => cmdLearn(args),
   report: cmdReport,
   arch: cmdArch,
