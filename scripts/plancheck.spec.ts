@@ -55,6 +55,14 @@ test('plan file outside scope blocks with "scope change"', () => {
   assert.match(r.stdout, /scope change: lib\/other\.js is outside intent demo; it goes back to the chart/)
 })
 
+// The scope sensor already treats these as not product code; plan-check must agree, or pr refuses a plan that lists its lockfile (python journey, 2026-11-29).
+test('a root manifest or lockfile in the plan is no scope change; a nested one still is', () => {
+  setup({ plan_: '# Plan\n\n## Files\n- src/a.js\n- uv.lock\n- package.json\n\n## Open questions\nnone\n' })
+  assert.doesNotMatch(planCheck().stdout, /scope change/)
+  write(repo, '.rig/changes/demo/plan.md', '# Plan\n\n## Files\n- lib/data.json\n\n## Open questions\nnone\n')
+  assert.match(planCheck().stdout, /scope change: lib\/data\.json/)
+})
+
 test('spec cites FR-9 that the intent does not: blocks', () => {
   setup({ spec: SPEC.replace('(FR-1)', '(FR-1, FR-9)') })
   const r = planCheck()

@@ -27,7 +27,7 @@ export function scopeAt(slug: string, base: string | null, point: string): Retur
 // A plain path (no wildcard) names the file or the directory under it.
 export const expand = (globs: string[]): string[] => globs.flatMap(g => (g.includes('*') ? [g] : [g, `${g}/**`]))
 // Repo-root configuration (manifests, lockfiles, settings) and CI files are not product code; a pack's ignore globs name its docs and lockfiles.
-const ROOT_CONFIG = /^[^/]+\.(json|toml|ya?ml|cfg|ini|txt|lock)$|^\.github\//
+export const ROOT_CONFIG = /^[^/]+\.(json|toml|ya?ml|cfg|ini|txt|lock)$|^\.github\//
 
 // Warn while the model works (edit, Stop), block when the change is judged (ship, CI), like the size limits.
 export function scopeFindings(diffs: FileDiff[], slugs: string[], paths: Paths, point: 'edit' | 'stop' | 'ship' | 'ci', scopeOf: (slug: string) => ReturnType<typeof intentScope> = s => intentScope(s)): Finding[] {

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **`plan-check` no longer calls a root lockfile or manifest a scope change.** The scope sensor already ignored them; plan-check did not, so with `gates.plan` false `pr` refused a plan that listed `uv.lock`.
 - **The intent map is locked and its verdicts are labelled.** With `gates.plan` false, an `intent-map.md` changed, deleted or first written after the first source commit blocks ship and CI (`intent-map-edited`; a person's waiver clears it). `tests-freeze` also hashes the data files the formal command names and, when the checker has a directory of its own, everything in it. `intent-adjudicate` is now a person's command (`SDLC_HUMAN=1`). The checker may print `evidence` (proof, exhaustive, bounded, sampled, examples) and the PR receipt shows it, or `unstated`. Verdicts and planted-bug results still come from the checker's own output.
 - **A formal checker outside the test paths no longer blocks an honest change** as "code was written before the test writer's hand-off": frozen files are part of the hand-off.
 - **Python runs `mutation-diff` by default again.** The python pack shipped it with `enabled: false`, so a Python repo had no changed-line mutation gate. It blocks at CI like every other stack's, and needs mutmut 2.x (`mutmut<3`) in the dev dependencies or a person's waiver. A repo already initialised keeps its own `.rig/sensors.json`: remove `"enabled": false` there through a reviewed harness change.
