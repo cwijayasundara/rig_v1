@@ -9,7 +9,7 @@ import { sprintOf } from './holdout.ts'
 import { parseRegistry, contractGlobs } from './registry.ts'
 import { intentRelOf, sprintRel } from './product.ts'
 import { intentScope, expand } from './scope.ts'
-import { approvalRefusal, activeSlug } from './lifecycle.ts'
+import { approvalRefusal, approvalState, activeSlug } from './lifecycle.ts'
 import { showAt } from './diffs.ts'
 import { chartState, chartTreeAt } from './chart.ts'
 import { intentSpecProblems, parseIntent } from './chartcheck.ts'
@@ -127,11 +127,26 @@ export function planCheck(slug: string, o: { base: string | null; ci: boolean; c
   return found
 }
 
+// With gates.plan false nobody approves intent-map.md, so git holds it still: it must read as it did before the first source commit (the
+// test writer's hand-off, normally). A person's approval of this exact text, or a person's waiver, is the way past.
+export function mapLockFindings(slug: string, base: string | null): Finding[] {
+  if (!base || approvalState(slug) === 'approved') return []
+  const first = commitsSince(base).find(c => c.files.some(f => !inRig(f)))
+  if (!first) return []
+  const rel = `.rig/changes/${slug}/intent-map.md`
+  const text = (t: string | null): string | null => (t === null ? null : t.replace(/\r\n/g, '\n').trim())
+  const before = text(showAt(`${first.sha}^1`, rel))
+  const after = text(exists(path.join(ROOT, rel)) ? read(path.join(ROOT, rel)) : null)
+  if (before === after) return []
+  const what = before === null ? 'was written after' : after === null ? 'was deleted after' : 'changed after'
+  return [{ sensor: 'intent-map-edited', severity: 'block', file: rel, message: `intent-map.md ${what} the first source commit (${first.sha.slice(0, 7)}): the promise is fixed before the code`, fix: `restore it (git show ${first.sha.slice(0, 7)}^1:${rel}), or the person waives intent-map-edited` }]
+}
+
 // The spec or plan commits that landed after the first source commit: the person reads these in the PR.
 export function planChangesAfterBuild(slug: string, base: string): string[] {
   const commits = commitsSince(base), srcAt = commits.findIndex(c => c.files.some(f => !inRig(f)))
   if (srcAt < 0) return []
-  const mine = [`.rig/changes/${slug}/spec.md`, `.rig/changes/${slug}/plan.md`]
+  const mine = ['spec.md', 'plan.md', 'intent-map.md'].map(n => `.rig/changes/${slug}/${n}`)
   return commits.slice(srcAt + 1).filter(c => c.files.some(f => mine.includes(f))).map(c => `- ${c.sha.slice(0, 7)} ${c.subject}`)
 }
 

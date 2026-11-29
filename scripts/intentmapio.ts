@@ -6,8 +6,9 @@ import { CHANGES, ROOT, exists, readJson, readJsonl, git, out, fail, checkSlug, 
 import { runCommand, recordRun } from './runs.ts'
 import { isTest, isSource, type Finding, type FileDiff } from './model.ts'
 import { formalTargets } from './intenttargets.ts'
+import { mapLockFindings } from './plancheck.ts'
 import type { Registry } from './registry.ts'
-import { PROPERTY_LABEL, shipCheck, parse, receipt, applyResults, behavioursFrom, type Results, type Adjudications, type Mutant, type LedgerRun } from './intentmap.ts'
+import { PROPERTY_LABEL, shipCheck, parse, receipt, applyResults, behavioursFrom, type Results, type Adjudications, type Mutant, type LedgerRun, type Evidence } from './intentmap.ts'
 
 const dir = (slug: string): string => path.join(CHANGES, slug)
 
@@ -50,9 +51,11 @@ function recordResult(slug: string, scenario: string, cmd: string): { status: st
 }
 
 // The ship phase for a change that has a map; no map, no findings.
-export function intentShipFindings(slug: string, config: Registry, diffs: FileDiff[], budgetMs: number): Finding[] {
+// The lock comes first: a deleted map has no other findings. With the plan gate on, the approval guards the map instead.
+export function intentShipFindings(slug: string, config: Registry, diffs: FileDiff[], budgetMs: number, base: string | null, planGate: boolean): Finding[] {
+  const locked = planGate ? [] : mapLockFindings(slug, base)
   const mapPath = path.join(dir(slug), 'intent-map.md')
-  if (!exists(mapPath)) return []
+  if (!exists(mapPath)) return locked
   const tests = diffs.filter(d => d.status !== 'D' && !d.binary && isTest(d.file, config.paths)).map(d => fs.readFileSync(path.join(ROOT, d.file), 'utf8'))
   const freeze = readJson<Record<string, string> | undefined>(path.join(dir(slug), 'freeze.json'), undefined)
   const text = fs.readFileSync(mapPath, 'utf8')
@@ -63,12 +66,12 @@ export function intentShipFindings(slug: string, config: Registry, diffs: FileDi
     adjudications: readAdjudications(slug), runs: readRuns(slug),
     run: cmd => { const row = runCommand(cmd, { timeoutMs: Math.max(budgetMs, 600_000) }); recordRun(slug, { ...row, source: 'ship' }); return { exit: row.exit, tail: row.tail } },
   })
-  return result.findings.map(f => ({ sensor: f.rule, severity: 'block' as const, file: `.rig/changes/${slug}/intent-map.md`, message: f.detail, fix: fixFor(f.rule) }))
+  return [...locked, ...result.findings.map(f => ({ sensor: f.rule, severity: 'block' as const, file: `.rig/changes/${slug}/intent-map.md`, message: f.detail, fix: fixFor(f.rule) }))]
 }
 
 const FIX: Record<string, string> = {
   'formal-failed': 'make the implementation meet the clause, or fix the ## Formal command; a clause is never moved to not-promised without a person re-approving the map',
-  'vacuous': 'tighten the clause so the planted bug is rejected (a map edit needs a re-approval); if the mutant is equivalent (not a bug), a person records it: `S intent-adjudicate <slug> <mutant-id> non-bug --clause <C-id> --by <name> -- "<reason>"`',
+  'vacuous': 'tighten the clause so the planted bug is rejected (a map edit needs a re-approval); if the mutant is equivalent (not a bug), a person records it by typing: `! SDLC_HUMAN=1 node .rig/bin/sdlc.ts intent-adjudicate <slug> <mutant-id> non-bug --clause <C-id> --by <name> -- "<reason>"`',
   'formal-targets-diff': 'point the ## Formal command at a checker that imports the code this change edits (or name that file in the command); a checker that imports a copy of it proves the copy, and a map edit needs a re-approval',
   'one-way-unjustified': 'give the formal row a decision in ## Decisions that starts both-ways, or says `one-way-because: <why only one direction is promised>` (a map edit needs a re-approval)',
   'trusted-unpinned': 'add a `- <name>: <contract>. pin: <command>` line under ## Trusted for the symbol, with a command that pins its contract (a map edit needs a re-approval)',
@@ -97,6 +100,7 @@ export function cmdIntentRecord(args: Args): void {
 
 // `intent-adjudicate <slug> <mutant-id> <non-bug|clause-vacuous> --clause <C-id> --by <name> -- "<reason>"`.
 export function cmdIntentAdjudicate(args: Args): void {
+  if (process.env.SDLC_HUMAN !== '1') fail(`adjudications are human-only: the person types ! SDLC_HUMAN=1 node --disable-warning=ExperimentalWarning ${path.relative(process.cwd(), process.argv[1] ?? 'sdlc.ts')} intent-adjudicate <slug> <mutant-id> <non-bug|clause-vacuous> --clause <C-id> --by <name> -- "<reason>"`, 3)
   const [given, mutant, verdict] = args.pos
   const by = optString(args, 'by') ?? ''
   const clause = optString(args, 'clause') ?? ''
@@ -118,12 +122,13 @@ export function intentReceipt(slug: string): string {
   const last = runs.findLast(r => r.cmd === map.formalCommand)
   let clauses: Record<string, boolean> = {}
   let mutants: Mutant[] = []
-  try { const v = JSON.parse(last?.tail.trim().split('\n').at(-1) ?? '{}') as { clauses?: Record<string, boolean>; mutants?: Mutant[] }; clauses = v.clauses ?? {}; mutants = Array.isArray(v.mutants) ? v.mutants : [] } catch { /* no verdict recorded: every clause reads as holds only if the check passed, so say nothing false */ }
+  let evidence: Evidence = {}
+  try { const v = JSON.parse(last?.tail.trim().split('\n').at(-1) ?? '{}') as { clauses?: Record<string, boolean>; mutants?: Mutant[]; evidence?: Evidence }; clauses = v.clauses ?? {}; evidence = v.evidence ?? {}; mutants = Array.isArray(v.mutants) ? v.mutants : [] } catch { /* no verdict recorded: every clause reads as holds only if the check passed, so say nothing false */ }
   // A clause with no recorded verdict never reads as holding.
   const wanted = map.rows.flatMap(r => r.kind === 'formal' ? r.clauses : [])
   const commands = map.scenarios.flatMap(sc => sc.status === 'pass' && sc.command ? [`${sc.id} \`${sc.command}\``] : [])
   const prop = !map.propertySection ? '' : (() => { const l = runs.findLast(r => r.cmd === map.propertyCommand); return `\n- property: ${!l ? 'not run' : l.exit === 0 ? `pass ${PROPERTY_LABEL}` : 'fails'}` })()
-  return receipt(map, Object.fromEntries(wanted.map(id => [id, clauses[id] === true])), mutants, readAdjudications(slug)) + prop + (commands.length ? `\n\nCommands: ${commands.join(', ')}` : '')
+  return receipt(map, Object.fromEntries(wanted.map(id => [id, clauses[id] === true])), mutants, readAdjudications(slug), evidence) + prop + (commands.length ? `\n\nCommands: ${commands.join(', ')}` : '')
 }
 
 // `intent-project <slug>`: prints the ## Behaviours section the map generates, for plan to write into spec.md.

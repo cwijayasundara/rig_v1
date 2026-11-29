@@ -40,6 +40,7 @@ test('every pack has a blocking ci mutation-diff sensor that scopes to the chang
   const TOOL: Record<string, string> = { node: 'stryker', angular: 'stryker', python: 'mutmut', go: 'go-mutesting', rust: 'cargo-mutants', dotnet: 'stryker-net', 'java-maven': 'pitest', 'java-gradle': 'pitest' }
   for (const p of loadPacks(PACKS_DIR).packs) {
     const s = packRegistry(p).sensors.find(x => x.id === 'mutation-diff')
+    assert.equal(s?.enabled, true, `${p.stack} runs mutation-diff by default`)
     assert.equal(s?.cadence, 'ci', p.stack)
     assert.equal(s?.blocks, true, p.stack)
     assert.equal(s?.timeoutMs, 600000, p.stack)

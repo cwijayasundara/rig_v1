@@ -26,14 +26,28 @@ const specHasBehaviours = (slug: string): boolean => behaviourIds(read(path.join
 // commit holding only a change's tests, their support files and its freeze row skips them; ship and CI run every command on the branch.
 // The edit-cadence sensors (lint) still run on it: a test frozen with a lint error must be re-frozen to fix it, which reads as a weakened test.
 export function isHandoffCommit(slug: string | undefined, files: string[], paths: Registry['paths']): boolean {
-  const checker = slug ? formalChecker(slug) : undefined
-  return Boolean(slug) && files.length > 0 && files.every(f => f === `.rig/changes/${slug}/tests.freeze.jsonl` || f === checker || frozenKind(f, paths))
+  const formal = slug ? formalFrozen(slug, paths) : []
+  return Boolean(slug) && files.length > 0 && files.every(f => f === `.rig/changes/${slug}/tests.freeze.jsonl` || formal.includes(f) || frozenKind(f, paths))
 }
 
-// The formal checker is the first script the map's ## Formal command names; it is frozen wherever it lives.
+// The formal checker is the first script the map's ## Formal command names; it is frozen wherever it lives, as is what formalFrozen adds.
 const formalChecker = (slug: string): string | undefined => {
   const map = path.join(CHANGES, slug, 'intent-map.md')
   return exists(map) ? parseMap(read(map)).formalCommand.split(/\s+/).map(w => w.replace(/^["']|["']$/g, '').replace(/^\.\//, '')).find(w => /\.(?:py|mjs|cjs|js|ts|sh|rb)$/.test(w) && exists(path.join(ROOT, w))) : undefined
+}
+
+// The checker, the data files its command names and, when it has a directory of its own (not the repo root, no source the plan lists in
+// it), everything there: a helper or a mutant list loosens a verdict as well as the checker does. The code under test is never frozen.
+function formalFrozen(slug: string, paths: Registry['paths']): string[] {
+  const checker = formalChecker(slug)
+  if (!checker) return []
+  const words = parseMap(read(path.join(CHANGES, slug, 'intent-map.md'))).formalCommand.split(/\s+/).map(w => w.replace(/^["']|["']$/g, '').replace(/^\.\//, ''))
+  const data = words.filter(w => /\.(?:json|ya?ml|toml|csv|txt)$/i.test(w) && exists(path.join(ROOT, w)))
+  const dir = path.posix.dirname(checker)
+  const own = dir === '.' ? [] : (git(['-c', 'core.quotepath=off', 'ls-files', '--cached', '--others', '--exclude-standard', '--', dir]) ?? '').split('\n').filter(f => f && !/(?:^|\/)(?:__pycache__|node_modules)\/|\.pyc$/.test(f) && digest(f) !== null)
+  const listed = planFiles(read(path.join(CHANGES, slug, 'plan.md')))
+  const shared = listed.length > 0 && own.some(f => f !== checker && isSource(f, paths) && !outsideRadius([f], listed).length)
+  return [...new Set([checker, ...data, ...(shared ? [] : own)])]
 }
 
 export function cmdTestsFreeze(args: Args): void {
@@ -50,11 +64,11 @@ export function cmdTestsFreeze(args: Args): void {
   if (gone.length) return fail(`frozen test(s) missing: ${gone.join(', ')}; restore them, or let the test writer drop them on purpose: tests-freeze ${slug} --why "<reason>" ${gone.map(f => `--drop ${f}`).join(' ')}`)
   const { paths } = parseRegistry(read(path.join(ROOT, SENSORS_JSON))).registry
   const base = changeBase(slug)
-  const checker = formalChecker(slug)
+  const formal = formalFrozen(slug, paths)
   // The implementer starts after the hand-off: source already written (uncommitted, so the ship check cannot see it) means the order was broken.
   const early = prior.length ? [] : (() => { const listed = planFiles(read(path.join(CHANGES, slug, 'plan.md'))); return listed.length ? dirtyFiles().filter(f => isSource(f, paths) && !frozenKind(f, paths) && !outsideRadius([f], listed).length) : [] })()
   if (early.length) return fail(`source written before the tests were frozen: ${early.join(', ')}; the test writer hands off first and the implementer starts after: remove or stash these files (git stash -u -- <file>), run tests-freeze ${slug}, then restore them`)
-  const names = [...new Set([...(checker ? [checker] : []), ...branchDiff(base).filter(d => d.status !== 'D' && frozenKind(d.file, paths)).map(d => d.file), ...held])].filter(f => !drops.includes(f) && digest(f) !== null)
+  const names = [...new Set([...formal, ...branchDiff(base).filter(d => d.status !== 'D' && frozenKind(d.file, paths)).map(d => d.file), ...held])].filter(f => !drops.includes(f) && digest(f) !== null)
   if (!names.length && specHasBehaviours(slug)) return fail(`no test files in the diff against ${base}, but spec.md has B-numbered behaviours: write the tests first`)
   // The files go into a commit of their own, so the row's commit contains them; the row follows in a second commit.
   // A failing commit (the pre-commit hook blocking) shows git's own output, so the person sees what to fix.
@@ -110,7 +124,7 @@ export function freezeFindings(slug: string, point: string, base: string | null,
   // The hand-off commit holds tests only: code already on the branch then was not written against the tests (a from-diff change starts with its code).
   const first = rows[0]?.commit
   if ((point === 'ship' || point === 'ci') && base && first && git(['cat-file', '-e', `${first}^{commit}`]) !== null && !/^from-diff:/m.test(read(path.join(CHANGES, slug, 'intent.md')))) {
-    for (const d of rangeDiff(git(['merge-base', base, first])?.trim() || base, first)) if (isSource(d.file, config.paths) && !frozenKind(d.file, config.paths) && !CONFIG_FILE.test(d.file)) out.push(block(`code was written before the test writer's hand-off: ${d.file}`, `the code belongs after tests-freeze ${slug}: relaunch the test writer from a branch where the tests come first`, d.file))
+    for (const d of rangeDiff(git(['merge-base', base, first])?.trim() || base, first)) if (isSource(d.file, config.paths) && !frozenKind(d.file, config.paths) && !CONFIG_FILE.test(d.file) && !held.has(d.file)) out.push(block(`code was written before the test writer's hand-off: ${d.file}`, `the code belongs after tests-freeze ${slug}: relaunch the test writer from a branch where the tests come first`, d.file))
   }
   // gates.testWriter: a change with behaviours must have been handed off by the test writer; not at a commit, which tests-freeze makes itself.
   if (point !== 'commit' && config.gates.testWriter && !rows.length && specHasBehaviours(slug)) out.push(block(`${slug} has B-numbered behaviours but no tests.freeze.jsonl row: gates.testWriter is on`, `${skillRef('build')} step 3: launch the test writer, then run tests-freeze ${slug} before writing code`))
