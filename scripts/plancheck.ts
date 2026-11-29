@@ -8,7 +8,7 @@ import type { Paths } from './registry.ts'
 import { sprintOf } from './holdout.ts'
 import { parseRegistry, contractGlobs } from './registry.ts'
 import { intentRelOf, sprintRel } from './product.ts'
-import { intentScope, expand } from './scope.ts'
+import { intentScope, expand, ROOT_CONFIG } from './scope.ts'
 import { approvalRefusal, approvalState, activeSlug } from './lifecycle.ts'
 import { showAt } from './diffs.ts'
 import { chartState, chartTreeAt } from './chart.ts'
@@ -110,7 +110,7 @@ export function planCheck(slug: string, o: { base: string | null; ci: boolean; c
       if (!sc) found.push(block(`intent ${slug} has no approved scope`, 'add its allowed paths on the chart PR', rel))
       for (const problem of intentSpecProblems(parseIntent(slug, intent), spec)) found.push(block(problem, 'restore the approved behaviour or take it back to the chart'))
     }
-    for (const f of sc && exists(planPath) ? planFiles(read(planPath)).map(normPath).filter(f => !inRig(f) && !matchesAny(f, allowed)) : []) found.push(block(`scope change: ${f} is outside intent ${slug}; it goes back to the chart`, 'drop the file from plan.md, or go back to the chart to widen the intent scope', f))
+    for (const f of sc && exists(planPath) ? planFiles(read(planPath)).map(normPath).filter(f => !inRig(f) && !ROOT_CONFIG.test(f) && !matchesAny(f, allowed)) : []) found.push(block(`scope change: ${f} is outside intent ${slug}; it goes back to the chart`, 'drop the file from plan.md, or go back to the chart to widen the intent scope', f))
     for (const id of [...new Set(spec.match(LEDGER) ?? [])].filter(id => !new RegExp(`\\b${id.replace(/\./g, '\\.')}\\b`).test(intent))) found.push(block(`scope change: ${id} is outside intent ${slug}; it goes back to the chart`, 'drop the id from spec.md, or go back to the chart to add it to the intent'))
   }
   const queued = process.env.GITHUB_EVENT_NAME === 'merge_group'

@@ -82,6 +82,8 @@ async function intent(slug, sprint, { expectFail, message, extra }) {
   await step(`${tag} approve --check accepts the spec and plan`, S(['approve', slug, '--check']), /can be approved/)
   if (!await step(`${tag} the person approves it`, S(['approve', slug], { human: true }), /^approved /m)) return
   git('checkout', '-q', '-b', `sdlc/${slug}`)
+  // gates.plan is false by default: plan-check commits the plan before any code, and pr and CI check that order.
+  if (!await step(`${tag} plan-check commits the plan before the code`, S(['plan-check', slug, '--commit']), /^[0-9a-f]{7}$/m)) return
   overlay(path.join(from, 'tests-tree'))
   await step(`${tag} the new tests fail before the code exists`, S(['run', '--expect-fail', '--', `uv run pytest -q ${expectFail}`]), /exit [1-9]/)
   if (!await step(`${tag} tests-freeze commits the red tests through the commit hook`, S(['tests-freeze', slug]), /froze \d+ file/)) return
