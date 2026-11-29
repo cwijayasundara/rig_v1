@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **`/rig:init` installs the full copy again, and `init --plugin` vendors the checker again.** A refactor had made plugin-only the default and removed `.rig/bin/`, which `rig-check.yml` needs: a new repo's first PR would have failed with "run sdlc.ts vendor and commit .rig/bin". A repo initialised in between runs `/rig:init` again, or `sdlc.ts vendor`, and commits `.rig/bin`.
+- **`pr` builds the code wiki again, before it commits.** It had synced only a wiki that already existed, in the background, so the change's commit never carried it.
 - **The dream workflow finds its script.** `templates/rig-dream.yml` ran `.rig/bin/scripts/sdlc.ts`, which does not exist; it runs `.rig/bin/sdlc.ts`. A repo that copied the template needs the new line.
 - **`plan-check` no longer calls a root lockfile or manifest a scope change.** The scope sensor already ignored them; plan-check did not, so with `gates.plan` false `pr` refused a plan that listed `uv.lock`.
 - **The intent map is locked and its verdicts are labelled.** With `gates.plan` false, an `intent-map.md` changed, deleted or first written after the first source commit blocks ship and CI (`intent-map-edited`; a person's waiver clears it). `tests-freeze` also hashes the data files the formal command names and, when the checker has a directory of its own, everything in it. `intent-adjudicate` is now a person's command (`SDLC_HUMAN=1`). The checker may print `evidence` (proof, exhaustive, bounded, sampled, examples) and the PR receipt shows it, or `unstated`. Verdicts and planted-bug results still come from the checker's own output.

@@ -296,11 +296,7 @@ function removeStandaloneCopy(): string[] {
 
 export function installPluginOnly(workflows: boolean): string {
   const lines = removeStandaloneCopy()
-  const binDir = path.join(SDLC, 'bin')
-  if (fs.existsSync(binDir)) {
-    fs.rmSync(binDir, { recursive: true, force: true })
-    lines.push('removed .rig/bin/ (plugin-only mode runs scripts directly from the plugin and CI action)')
-  }
+  cmdVendor({ pos: [], opt: {} })
   lines.push(...finishInstall(workflows, 'full', false))
   return lines.join('\n')
 }
@@ -339,7 +335,7 @@ export function inventory(): string {
 
 // Git hooks, the settings template and (with --workflows) the CI files; shared by both install modes. Plugin-only mode registers no hooks in settings.json.
 function finishInstall(workflows: boolean, profile: Profile, standalone: boolean): string[] {
-  const hooks = installHooks(false, !standalone)
+  const hooks = installHooks()
   const lines = [hooks.ok ? hooks.message : `git hooks not installed: ${hooks.message}`]
   const file = path.join(ROOT, '.claude', 'settings.json')
   const { $comment: _comment, ...template } = JSON.parse(read(path.join(PLUGIN_ROOT, 'templates', 'settings.json'))) as Record<string, unknown>

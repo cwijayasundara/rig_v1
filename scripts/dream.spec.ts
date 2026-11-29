@@ -4,7 +4,6 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { makeRepo, sdlc, write } from './testkit.ts'
 import { collectSignals, buildDreamPrompt } from './dream.ts'
-import { wikiSyncAsync } from './wiki.ts'
 
 test('dream exits at $0 when there are no recent review findings or unresolved blocks', () => {
   const repo = makeRepo()
@@ -38,12 +37,4 @@ test('the dream workflow runs the checker where vendoring puts it', () => {
   sdlc(repo, ['init'])
   sdlc(repo, ['vendor'])
   assert.ok(fs.existsSync(path.join(repo, script)), `${script || '(no dream command found)'} does not exist in a vendored repo`)
-})
-
-test('wikiSyncAsync coalesces concurrent runs when a fresh .rig/.wiki.lock exists', () => {
-  const repo = makeRepo()
-  write(repo, '.rig/.wiki.lock', '99999 now\n')
-  const msg = wikiSyncAsync(repo, '1')
-  assert.match(msg, /already running in background/)
-  assert.ok(fs.existsSync(path.join(repo, '.rig/.wiki.lock')))
 })
