@@ -29,6 +29,17 @@ test('dream --dry collects recent review.md findings and unresolved.json', () =>
   assert.match(r.stdout, /2 source\(s\), 2 finding\(s\)/)
 })
 
+// rig-dream.yml is a workflow, not a composite action: github.action_path is empty there, and a path built on it named no file.
+test('the dream workflow runs the checker where vendoring puts it', () => {
+  const yml = fs.readFileSync(path.resolve(import.meta.dirname, '../templates/rig-dream.yml'), 'utf8')
+  assert.doesNotMatch(yml, /github\.action_path/)
+  const script = /node --disable-warning=ExperimentalWarning (\S+) dream /.exec(yml)?.[1] ?? ''
+  const repo = makeRepo()
+  sdlc(repo, ['init'])
+  sdlc(repo, ['vendor'])
+  assert.ok(fs.existsSync(path.join(repo, script)), `${script || '(no dream command found)'} does not exist in a vendored repo`)
+})
+
 test('wikiSyncAsync coalesces concurrent runs when a fresh .rig/.wiki.lock exists', () => {
   const repo = makeRepo()
   write(repo, '.rig/.wiki.lock', '99999 now\n')
