@@ -219,8 +219,8 @@ function shipVerdicts(slug: string, config: Registry, diffs: FileDiff[], base: s
     const what = behaviourText(spec, 'Behaviours', id)
     findings.push({ sensor: 'traceability', severity: 'block', message: `${id}${what ? ` (${what})` : ''} has no test that names it`, fix: `add a test whose name or comment says ${id} and proves it` })
   }
-  // Red for new behaviour, green-on-base for a refactor, nothing extra for a chore (its full suite already ran).
-  findings.push(...intentShipFindings(slug, config, diffs, budgetMs))
+  // Red for new behaviour, green-on-base for a refactor, nothing extra for a chore.
+  findings.push(...intentShipFindings(slug, config, diffs, budgetMs, base, planGate))
   const type = changeType(slug)
   const mode = type === 'feature' || type === 'bugfix' ? 'red' : type === 'refactor' ? 'green' : null
   if (mode && !base) findings.push({ sensor: 'red-proof', severity: 'warn', message: 'no base branch found; proof against the base skipped', fix: 'pass --base <branch>' })

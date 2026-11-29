@@ -21,7 +21,7 @@ test('ship-time login map passes with clause verdicts, rejected mutants and reco
   const r = check(text, { phase: 'ship', freeze: JSON.parse(read('login/freeze.json')), clauses: ALL, mutants })
   assert.deepEqual(r.findings, [])
   assert.equal(r.pass, true)
-  assert.match(r.receipt, /R1 formal: C2 holds, C3 holds/)
+  assert.match(r.receipt, /R1 formal: C2 holds \(unstated\), C3 holds \(unstated\)/)
   assert.match(r.receipt, /T1 empirical: E1 evidence @ 8b8b70f, E2 evidence @ 8b8b70f \(evidence, not proof\)/)
   assert.match(r.receipt, /N1 not promised: Login finishes/)
 })
@@ -134,7 +134,7 @@ test('a duplicate mutant id is formal-failed, and only a clause with zero mutant
 
 test('the receipt lists each planted bug of a formal row', () => {
   const r = shipWith([...rejectedAll, killed('m-C2-b', 'C2')])
-  assert.match(r.receipt, /R1 formal: C2 holds, C3 holds \(planted: m-C2 rejected, m-C3 rejected, m-C2-b rejected\)/)
+  assert.match(r.receipt, /R1 formal: C2 holds \(unstated\), C3 holds \(unstated\) \(planted: m-C2 rejected, m-C3 rejected, m-C2-b rejected\)/)
 })
 
 // Wave 1, item 1: a surviving mutant can be adjudicated; only a non-bug with a named approver and a reason clears it.
@@ -277,4 +277,24 @@ test('property command: exit 0 passes with the sampled label, non-zero is proper
   assert.deepEqual(ship().findings, [])
   assert.doesNotMatch(ship().receipt, /property/)
   assert.ok(RULES.includes('property-failed'))
+})
+
+// Evidence labels (design 2026-11-29): a verdict says how strong it is; a checker that says nothing is "unstated", not blocked.
+const labelled = (evidence?: unknown): ReturnType<typeof shipCheck> => shipCheck({
+  text: SHIP.replace('## Not promised', '## Formal command\nnode f.mjs\n\n## Not promised'), results: {}, freeze: undefined, tests: [],
+  run: () => ({ exit: 0, tail: JSON.stringify({ clauses: ALL, mutants: rejectedAll, ...(evidence ? { evidence } : {}) }) }),
+})
+
+test('the receipt says what kind of evidence each holding clause has; no label reads unstated and does not block', () => {
+  const r = labelled({ C2: { method: 'sampled', bound: '500\ncases' }, C3: { method: 'proof' } })
+  assert.match(r.receipt, /C2 holds \(sampled: 500 cases\), C3 holds \(proof\)/)
+  const none = labelled()
+  assert.match(none.receipt, /C2 holds \(unstated\)/)
+  assert.deepEqual(rules(none).filter(x => x === 'formal-failed'), [])
+})
+
+test('an evidence method rig does not know is formal-failed, and is not printed as a method', () => {
+  const r = labelled({ C2: { method: 'trust-me' } })
+  assert.ok(r.findings.some(f => f.rule === 'formal-failed' && /C2.*trust-me/.test(f.detail)))
+  assert.doesNotMatch(r.receipt, /holds \(trust-me/)
 })

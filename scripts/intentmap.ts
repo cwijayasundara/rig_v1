@@ -20,7 +20,11 @@ export type LedgerRun = { id?: string; cmd: string; exit: number; commit?: strin
 // only a non-bug with an approver and a reason clears the vacuous finding; clause-vacuous keeps it.
 export type Adjudication = { verdict: 'non-bug' | 'clause-vacuous'; because: string; by: string; clause: string }
 export type Adjudications = Record<string, Adjudication>
-type CheckOpts = { phase: 'plan' | 'ship'; freeze?: Record<string, string>; clauses?: Record<string, boolean>; mutants?: Mutant[]; tests?: string[]; formalError?: string; adjudications?: Adjudications }
+// What the checker says each verdict rests on. Self-declared: it tells the reviewer what to weigh and proves nothing.
+export type Evidence = Record<string, { method?: string; bound?: string } | undefined>
+const METHODS = ['proof', 'exhaustive', 'bounded', 'sampled', 'examples']
+const strength = (e: Evidence[string]): string => !e?.method || !METHODS.includes(e.method) ? 'unstated' : `${e.method}${e.bound ? `: ${String(e.bound).replace(/\s+/g, ' ').slice(0, 120)}` : ''}`
+type CheckOpts = { phase: 'plan' | 'ship'; freeze?: Record<string, string>; clauses?: Record<string, boolean>; mutants?: Mutant[]; tests?: string[]; formalError?: string; adjudications?: Adjudications; evidence?: Evidence }
 // Keyed by the mutant id AND its clause: the same id reused for another clause, or an old adjudication with no clause, clears nothing.
 const clears = (a: Adjudication | undefined, m: Mutant): a is Adjudication => a?.verdict === 'non-bug' && a.clause === m.clause && Boolean(a.by?.trim()) && Boolean(a.because?.trim())
 
@@ -183,11 +187,11 @@ function pruneFindings(tests: string[], mapClauses: Set<string>): IntentFinding[
   return out
 }
 
-export function receipt(map: IntentMap, holds: Record<string, boolean> = {}, mutants: Mutant[] = [], adj: Adjudications = {}): string {
+export function receipt(map: IntentMap, holds: Record<string, boolean> = {}, mutants: Mutant[] = [], adj: Adjudications = {}, evidence: Evidence = {}): string {
   return map.rows.map(row => {
     if (row.kind === 'formal') {
       const planted = mutants.filter(m => row.clauses.includes(m.clause)).map(m => `${m.id} ${!m.holds ? 'rejected' : clears(adj[m.id], m) ? `adjudicated non-bug: ${adj[m.id]!.because}` : 'survives'}`)
-      return `- ${row.id} formal: ${row.clauses.map(id => `${id} ${holds[id] === false ? 'fails' : 'holds'}`).join(', ')}${planted.length ? ` (planted: ${planted.join(', ')})` : ''}`
+      return `- ${row.id} formal: ${row.clauses.map(id => `${id} ${holds[id] === false ? 'fails' : `holds (${strength(evidence[id])})`}`).join(', ')}${planted.length ? ` (planted: ${planted.join(', ')})` : ''}`
     }
     if (row.kind === 'empirical') {
       const bits = row.scenarios.map(id => {
@@ -202,8 +206,9 @@ export function receipt(map: IntentMap, holds: Record<string, boolean> = {}, mut
 
 export function check(text: string, opts: CheckOpts): { map: IntentMap; findings: IntentFinding[]; pass: boolean; receipt: string } {
   const map = parse(text)
-  const findings = [...structure(map, opts.phase), ...freezeFindings(map, opts.freeze), ...(opts.phase === 'ship' ? formalFindings(map, opts.clauses, opts.mutants, opts.formalError ?? 'no formal command ran', opts.adjudications) : []), ...pruneFindings(opts.tests ?? [], new Set(map.clauses.map(c => c.id)))]
-  return { map, findings, pass: !findings.length, receipt: receipt(map, opts.clauses, opts.mutants, opts.adjudications) }
+  const unknown = Object.entries(opts.evidence ?? {}).filter(([, e]) => e?.method !== undefined && !METHODS.includes(e.method)).map(([id, e]) => finding('formal-failed', `${id} claims evidence method ${e!.method}; known: ${METHODS.join(', ')}`))
+  const findings = [...unknown, ...structure(map, opts.phase), ...freezeFindings(map, opts.freeze), ...(opts.phase === 'ship' ? formalFindings(map, opts.clauses, opts.mutants, opts.formalError ?? 'no formal command ran', opts.adjudications) : []), ...pruneFindings(opts.tests ?? [], new Set(map.clauses.map(c => c.id)))]
+  return { map, findings, pass: !findings.length, receipt: receipt(map, opts.clauses, opts.mutants, opts.adjudications, opts.evidence) }
 }
 
 // Merge script-recorded results into the (frozen) map text. The agent never writes these lines; unknown ids are ignored.
@@ -230,7 +235,8 @@ export function applyResults(raw: string, results: Results): string {
 
 // Ship phase for a real change: merge the script-recorded results, run the map's own formal command once and judge.
 // The command (the line under `## Formal command`, frozen with the map) prints one last JSON line:
-// {"clauses": {"C2": true}, "mutants": [{"id": "...", "clause": "C2", "holds": false}]}. Any other outcome fails closed.
+// {"clauses": {"C2": true}, "mutants": [{"id": "...", "clause": "C2", "holds": false}], "evidence": {"C2": {"method": "sampled", "bound": "..."}}}.
+// evidence is optional; any other outcome fails closed.
 // targets: the files the formal command checks and the changed source files of the diff; absent in the pure paths, which skips the rule.
 type ShipInput = { text: string; results: Results; runs?: LedgerRun[]; targets?: { files: string[]; diffSource: string[] }; adjudications?: Adjudications; freeze?: Record<string, string>; tests: string[]; run: (cmd: string) => { exit: number; tail: string } }
 // Every scenario that reads pass must be backed by a ledger line (same run id, command and commit, exit 0), so a hand-typed pass fails
@@ -278,9 +284,9 @@ function shipCore(i: ShipInput): ReturnType<typeof check> {
   const r = i.run(map.formalCommand)
   if (r.exit !== 0) return check(text, { ...base, formalError: `the formal command exited ${r.exit}` })
   try {
-    const out = JSON.parse(r.tail.trim().split('\n').at(-1) ?? '') as { clauses?: Record<string, boolean>; mutants?: Mutant[] }
+    const out = JSON.parse(r.tail.trim().split('\n').at(-1) ?? '') as { clauses?: Record<string, boolean>; mutants?: Mutant[]; evidence?: Evidence }
     if (!out.clauses || typeof out.clauses !== 'object') throw new Error('no clauses')
-    return check(text, { ...base, clauses: out.clauses, mutants: Array.isArray(out.mutants) ? out.mutants : [] })
+    return check(text, { ...base, clauses: out.clauses, mutants: Array.isArray(out.mutants) ? out.mutants : [], evidence: out.evidence })
   } catch { return check(text, { ...base, formalError: 'the formal command did not print a JSON verdict as its last line' }) }
 }
 
