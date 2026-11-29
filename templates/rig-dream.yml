@@ -24,4 +24,4 @@ jobs:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
-          node --disable-warning=ExperimentalWarning "${{ github.action_path || '.rig/bin' }}/scripts/sdlc.ts" dream --days 7 --pr
+          node --disable-warning=ExperimentalWarning .rig/bin/sdlc.ts dream --days 7 --pr
