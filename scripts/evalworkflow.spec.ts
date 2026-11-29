@@ -31,9 +31,10 @@ test('the dry job runs scripts that exist, and the live job runs only on a sched
   assert.equal(w.jobs.live!.needs, 'dry')
 })
 
-test('the secret reaches exactly one step, the capped paired eval, and the gate runs on its results', () => {
+test('the secret reaches only the two capped paid steps, and the gate runs on the paired eval results', () => {
   const withSecret = Object.entries(w.jobs).flatMap(([job, j]) => j.steps.filter(s => JSON.stringify(s.env ?? {}).includes('secrets.')).map(s => `${job}: ${s.name}`))
-  assert.deepEqual(withSecret, ['live: Paired eval (costs money; capped at 15 dollars)'])
+  assert.deepEqual(withSecret, ['live: Paired eval (costs money; capped at 15 dollars)', 'loops: Live loops (costs money; capped at 20 dollars a field)'])
+  assert.equal(w.jobs.loops!.if, "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'", 'the loops job never runs on the schedule')
   const live = w.jobs.live!.steps
   const run = live.find(s => /eval\/run\.mjs/.test(s.run ?? ''))?.run ?? ''
   assert.match(run, /--cap-total 15/)

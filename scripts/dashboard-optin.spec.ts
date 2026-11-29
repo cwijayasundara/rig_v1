@@ -68,7 +68,7 @@ test('the plugin session-start hook warns when the repo also carries a standalon
   const repo = installed()
   const r = sdlc(repo, ['hook', 'session-start'], { input: '{}' })
   assert.equal(r.code, 0)
-  assert.match(r.stdout, /both the plugin and a standalone copy/)
+  assert.match(r.stdout, /both the plugin and the repo's own copy/)
   assert.match(r.stdout, /--plugin-dir|disable the plugin/)
 })
 
@@ -76,5 +76,5 @@ test('a plugin-only repo gets no double-install warning', () => {
   const repo = makeRepo()
   sdlc(repo, ['init'])
   const r = sdlc(repo, ['hook', 'session-start'], { input: '{}' })
-  assert.doesNotMatch(r.stdout, /both the plugin and a standalone copy/)
+  assert.doesNotMatch(r.stdout, /both the plugin and the repo's own copy/)
 })
