@@ -7,6 +7,9 @@ import { parse } from 'yaml'
 
 export const SCRIPT = path.resolve(import.meta.dirname, 'sdlc.ts')
 
+// Specs run from a git hook or `git bisect run` inherit these, which send git into the outer repository, whatever its cwd.
+for (const k of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_OBJECT_DIRECTORY', 'GIT_NAMESPACE', 'GIT_PREFIX']) delete process.env[k]
+
 export function gitIn(repo: string, ...args: string[]): string {
   return execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
 }

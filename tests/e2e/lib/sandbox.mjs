@@ -9,6 +9,10 @@ import { cleanClaudeEnv } from '../../../scripts/model.ts'
 // RIG_EVAL_PLUGIN points the sandboxes at another checkout of rig (a worktree of an older ref), to measure the change between two refs.
 export const PLUGIN = path.resolve(process.env.RIG_EVAL_PLUGIN || path.resolve(import.meta.dirname, '../../..'))
 
+// `git bisect run` and git hooks export these, and they send every git command here into the repository they name, whatever its cwd.
+// Dropped from the process itself: the harness also runs git outside the sandbox's own `run`.
+for (const k of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_OBJECT_DIRECTORY', 'GIT_NAMESPACE', 'GIT_PREFIX']) delete process.env[k]
+
 // The runner's own test or CI context must not leak into the sandbox's commands.
 const { NODE_TEST_CONTEXT: _n, GITHUB_EVENT_PATH: _e, GITHUB_STEP_SUMMARY: _s, CLAUDE_PROJECT_DIR: _p, SDLC_HUMAN: _h, ...RUNNER_ENV } = process.env
 // Nor the runner's own Claude Code session (its id, scratchpad, entrypoint): an inner claude must start as a teammate's would.

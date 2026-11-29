@@ -50,7 +50,7 @@ const failing = (driver, failAt) => (failAt ? { ...driver, [failAt]: async () =>
 // Where a run's sessions, dollars and denials went, kept in the row because the sandboxes are deleted after scoring.
 export const sessionTrace = sessions => sessions.map(s => ({
   label: path.basename(s.file).replace(/^\d+-/, '').replace(/\.jsonl$/, ''),
-  usd: Number(s.costUsd.toFixed(4)), turns: s.turns, seconds: Math.round((s.ms ?? 0) / 1000),
+  usd: Number(s.costUsd.toFixed(4)), turns: s.turns, cacheReadTokens: s.cacheReadTokens ?? 0, cacheWriteTokens: s.cacheWriteTokens ?? 0, seconds: Math.round((s.ms ?? 0) / 1000),
   denied: s.denials.map(d => `${d.tool_name}: ${String(d.tool_input?.command ?? d.tool_input?.file_path ?? d.tool_input?.skill ?? '').slice(0, 80)}`),
   agents: s.agents, skills: s.skills,
   models: s.models && Object.entries(s.models).reduce((o, [m, v]) => { const k = m.replace(/^claude-/, '').replace(/-\d.*$/, ''); o[k] = Number(((o[k] ?? 0) + v.costUsd).toFixed(4)); return o }, {}),
@@ -98,14 +98,14 @@ export async function runOne(arm, n, { dry, out, capRunUsd, failAt, seed = null,
     if (base) { try { sb.commitAll('chore: run result') } catch {} }
   }
   const score = base ? await scoreRun(sb, base, { variant: taskOf(variant), judgeFrom: settled ?? base }).catch(e => ({ checks: 0, of: 3, accepted: false, layerViolations: null, error: e.message })) : { checks: 0, of: 3, accepted: false, layerViolations: null }
-  const t = sessions ? totals(sessions.sessions) : { costUsd: 0, inputTokens: 0, outputTokens: 0, denials: [], models: {} }
+  const t = sessions ? totals(sessions.sessions) : { costUsd: 0, turns: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, denials: [], models: {} }
   const commits = base ? Number(sb.git('rev-list', '--count', `${base}..HEAD`)) : 0
   // The machine slept during a session: the run measured the laptop, not the arm. It is kept for its cost, never scored, and retried.
   const infra = sessions?.sessions.some(x => x.slept) ? 'sleep' : null
   const estimated = sessions?.sessions.some(x => x.estimated) ?? false
   return {
     ...row, ...score, ...((variant === 'traps' || variant === 'hard' || variant === 'ui') && (score.error || score.escaped === undefined) && { escaped: null }), accepted: !infra && !row.error && score.accepted, error: row.error ?? score.error, ...(infra && { infra }), ...(estimated && { estimated }),
-    inputTokens: t.inputTokens, outputTokens: t.outputTokens, usd: Number(t.costUsd.toFixed(4)),
+    inputTokens: t.inputTokens, outputTokens: t.outputTokens, cacheReadTokens: t.cacheReadTokens, cacheWriteTokens: t.cacheWriteTokens, turns: t.turns, usd: Number(t.costUsd.toFixed(4)),
     minutes: Number(((Date.now() - t0) / 60_000).toFixed(2)), sessions: sessions?.sessions.length ?? 0,
     denials: t.denials.length, models: t.models, commits, ...(sessions && { trace: sessionTrace(sessions.sessions) }),
   }

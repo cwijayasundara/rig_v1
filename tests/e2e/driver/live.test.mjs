@@ -180,6 +180,8 @@ test('a continued session is counted at what it added, not at the conversation\'
   assert.equal(t.inputTokens, 2600 + 900)
   assert.equal(t.outputTokens, 130 + 80)
   assert.deepEqual(s.sessions.map(x => x.outputTokens), [50, 70 + 30, 10 + 50])
+  assert.deepEqual(s.sessions.map(x => x.cacheReadTokens), [1000, 1500 + 400, 100 + 500])
+  assert.deepEqual([t.cacheReadTokens, t.cacheWriteTokens, t.models['claude-opus-5-5'].cacheReadTokens], [2600 + 900, 0, 900])
 })
 
 test('a session that does not continue starts a new total, and a continued one that reports less than before is a restart, counted whole', () => {

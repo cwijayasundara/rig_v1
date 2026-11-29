@@ -15,7 +15,7 @@
     an AI-native SDLC harness for Claude Code
 ```
 
-rig makes Claude Code work like a careful engineer and adds as little code of its own as it can ([docs/GOAL.md](docs/GOAL.md)). It is a **behavioural harness**. Work starts from a stated intent with numbered, testable behaviours. A person approves the plan, and the approval freezes the contracts. Deterministic sensors check every edit, turn, commit and PR. Every decision is a file committed to the repo, and every approval is a person's. rig follows [the AI-native SDLC playbook](https://claude.com/blog/the-ai-native-sdlc-playbook) and uses what Claude Code already provides (plan mode, subagents, `/code-review`, `/security-review`, worktrees) wherever it can. [DESIGN.md](DESIGN.md) gives the evidence and reasoning behind each choice.
+rig makes Claude Code work like a careful engineer and adds as little code of its own as it can ([docs/GOAL.md](docs/GOAL.md)). It is a **behavioural harness**. Work starts from a stated intent with numbered, testable behaviours. A person approves a sprint's chart and reviews each PR; a per-change plan approval is optional (`gates.plan`), and contracts never change on a change branch. Deterministic sensors check every edit, turn, commit and PR. Every decision is a file committed to the repo, and every approval is a person's. rig follows [the AI-native SDLC playbook](https://claude.com/blog/the-ai-native-sdlc-playbook) and uses what Claude Code already provides (plan mode, subagents, `/code-review`, `/security-review`, worktrees) wherever it can. [DESIGN.md](DESIGN.md) gives the evidence and reasoning behind each choice.
 
 ## The path
 
@@ -25,7 +25,7 @@ Where you are decides the next command. Everything after `/rig:init` is a file i
 |---|---|---|
 | In a repo with no `.rig/` | `/rig:init` (an empty repo: `/rig:init greenfield "<stack and goal>"`) | `/rig:start "<task>"` |
 | Starting one change | `/rig:start "<task>"`, or `/rig:start <intent file>` for a charted intent | `/rig:plan` |
-| Holding a plan | review `spec.md` and `plan.md`, then **you** run `/rig:approve <slug>` | `/rig:build` (it continues into `/rig:test` and `/rig:pr`) |
+| Holding a plan | nothing: it carries on (with `gates.plan: true`, review `spec.md` and `plan.md`, then **you** run `/rig:approve <slug>`) | `/rig:build` (it continues into `/rig:test` and `/rig:pr`) |
 | Planning a sprint from a PRD | `/rig:chart <N>`, then **you** run `/rig:approve chart-<N>` | `sdlc.ts ready` lists the intents to start |
 | Setting up the guards | `/rig:arch`, then **you** run `/rig:approve arch`; `/rig:app`, then **you** run `/rig:approve app <name>` | `/rig:start` |
 | Blocked by a sensor you disagree with | **you** run `/rig:waive <sensor> <file|*> <reason>` | continue |
@@ -62,7 +62,7 @@ So on a task plain Claude can do, rig gives **no better code and no speed**. It 
 
 What the extra cost buys is a trail and a set of gates, not a better first draft:
 
-- the intent and its numbered behaviours in writing, and a plan a person approves before any code, which freezes the contracts;
+- the intent and its numbered behaviours in writing, and a plan committed and checked before any code, with the contracts held still (a person approves it too with `gates.plan: true`);
 - a test that failed first, and checks that stop a failing test being "fixed" by editing the test;
 - verify evidence, the risk tier and what the checks would miss in the PR body, for the reviewer;
 - a review (Opus) only where the change is risky, so a small change is not reviewed twice for nothing.
@@ -81,8 +81,8 @@ Work moves through an optional outer loop (a sprint) and an inner loop (one chan
                                          │ one intent at a time (or any ad-hoc task)
                                          ▼
 ┌─ BUILD · per change ───────────────────────────────────────────────────────────────┐
-│ /rig:start ─► /rig:plan ─► {{ /rig:approve <slug> }} ─► /rig:build ─► /rig:test ─►  │
-│ /rig:pr (one advisory review) ─► CI rig-check ─► merge                             │
+│ /rig:start ─► /rig:plan ─► plan-check ─► /rig:build ─► /rig:test ─► /rig:pr        │
+│ (one advisory review) ─► CI rig-check ─► {{ a person reviews the PR }} ─► merge    │
 └────────────────────────────────────────────────────────────────────────────────────┘
                                          │
                                          ▼
@@ -134,7 +134,7 @@ The step-by-step guides are under [User guide](#user-guide).
 | Product owner / BA | Writes `.rig/product/brief.md` and `.rig/product/sprints/sprint-<N>/prd.md` | Reviews the chart branch |
 | Architect | `/rig:chart <N>` | `/rig:approve chart-<N>` (a person, after review) |
 | QA lead | Reviews the test plan that `/rig:chart` writes; `/rig:testplan <N>` redoes it | Reviews the chart branch |
-| Engineer | `/rig:start`, `/rig:plan`, `/rig:build`, `/rig:test`, `/rig:pr` | `/rig:approve <slug>` for each change; `/rig:waive` |
+| Engineer | `/rig:start`, `/rig:plan`, `/rig:build`, `/rig:test`, `/rig:pr` | `/rig:approve <slug>` for each change with `gates.plan: true`; `/rig:waive` |
 | Reviewer / code owner | Reviews PRs | Approves any PR that adds or edits an `approval.json`, or adds waiver rows |
 | Platform team | Managed settings, CI required checks, CODEOWNERS, the production gate | Owns the harness itself (`/rig:rule`, `/rig:learn` proposals) |
 

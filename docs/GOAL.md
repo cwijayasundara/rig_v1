@@ -6,7 +6,7 @@ rig is a thin layer on top of Claude Code. Claude Code already writes code well,
 what a measurement or a missing native feature says is needed to make the work correct, traceable, cheap and safe to merge.
 **Rig mode is on once rig is installed** (decided 2026-11-14). Like poteto mode, the guidelines and sensors fire on every turn in a
 rig repo, whether the person types `/rig-start` or just prompts. The full change workflow (spec, plan, frozen tests, review, the two
-human gates) is what a person opts into on top of that.
+human gates: the sprint chart's approval and the PR) is what a person opts into on top of that.
 **rig-on is the product default, and `rig-start` is frozen** (decided 2026-11-14, after rig-on caught every trap on `hard` and
 `brownfield` at 1/7 to 1/10 of rig-start's cost). No new gate, review or stage is added to the workflow until an eval shows rig-on
 letting through a defect that the workflow catches. Bug fixes to the workflow are still made. The rig-on default model is Sonnet (W4: Haiku rig-on accepted 1 of 3 runs on `hard`).
@@ -21,8 +21,8 @@ Five behaviours. Each one is a thing Claude Code does not reliably do alone.
 
 1. **Knows what to build.** Work starts from a stated intent and testable behaviours (B1, B2, ...), and a large PRD is split into
    small, ordered intents traced back to its requirements.
-2. **Plans before coding, and the plan is frozen.** A person approves the plan; contracts and expectations cannot be weakened
-   afterwards by the agent that has to satisfy them.
+2. **Plans before coding, and the plan is frozen.** The plan is committed and checked before any code (a person approves it too
+   with `gates.plan: true`); contracts and expectations cannot be weakened afterwards by the agent that has to satisfy them.
 3. **Proves it works.** Fast deterministic checks while editing, a full gate at commit and CI, a test that failed first, and no
    fixing a failing test by editing the test.
 4. **Understands the codebase it joins.** A cited, checked map of an existing repo, kept current as the code changes.

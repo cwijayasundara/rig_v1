@@ -22,6 +22,27 @@ test('a session that printed a result keeps the reported cost and is not estimat
   assert.deepEqual([s.ended, s.estimated, s.costUsd], [true, false, 0.5])
 })
 
+const cache = s => [s.cacheReadTokens, s.cacheWriteTokens]
+
+test('cache reads and writes are kept apart from input tokens, in total and per model, from modelUsage', () => {
+  const s = readSession(tmp([{ type: 'result', total_cost_usd: 1, num_turns: 4, usage: { input_tokens: 1, cache_read_input_tokens: 2, cache_creation_input_tokens: 3 }, modelUsage: {
+    'claude-sonnet-5-5': { inputTokens: 10, cacheReadInputTokens: 500, cacheCreationInputTokens: 70, outputTokens: 5, costUSD: 0.9 },
+    'claude-haiku-5-5': { inputTokens: 1, cacheReadInputTokens: 40, outputTokens: 2, costUSD: 0.1 } } }]))
+  assert.deepEqual(cache(s), [540, 70])
+  assert.deepEqual(cache(s.models['claude-sonnet-5-5']), [500, 70])
+  assert.equal(s.inputTokens, 621, 'input tokens still include the cached ones')
+})
+
+test('without modelUsage the cache counts come from the result usage', () => {
+  const s = readSession(tmp([{ type: 'result', total_cost_usd: 1, num_turns: 1, usage: { input_tokens: 5, cache_read_input_tokens: 300, cache_creation_input_tokens: 20 } }]))
+  assert.deepEqual(cache(s), [300, 20])
+})
+
+test('a killed session keeps the cache counts it streamed', () => {
+  const s = readSession(tmp([msg('m1', 'claude-sonnet-5-5', 0), msg('m2', 'claude-sonnet-5-5', 1)]))
+  assert.deepEqual(cache(s), [2000, 0])
+})
+
 test('a gap over five minutes between events, or the sleep error text, marks the session as slept', () => {
   assert.equal(SLEEP_GAP_MS, 300_000)
   assert.equal(readSession(tmp([msg('m1', 'claude-haiku-5-5', 0), msg('m2', 'claude-haiku-5-5', 16)])).slept, true)
