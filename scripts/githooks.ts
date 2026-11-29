@@ -1,7 +1,7 @@
 // Git hooks: the same checker as Stop, ship and CI, run at `git commit` and `git push`, so any editor, agent or person is judged.
 import fs from 'node:fs'
 import path from 'node:path'
-import { ROOT, SDLC, PLUGIN_ROOT, TRUNKS, SENSORS_JSON, BUDGET_MS, git, exists, out, fail, type Args } from './core.ts'
+import { ROOT, SDLC, TRUNKS, SENSORS_JSON, BUDGET_MS, git, exists, out, fail, type Args } from './core.ts'
 import { loadConfig, runChecks, slugsIn } from './check.ts'
 import { rangeDiff, showAt } from './diffs.ts'
 import { activeSlug, verifyFresh } from './lifecycle.ts'
@@ -22,15 +22,8 @@ const script = (name: (typeof NAMES)[number]): string => [
   `if ! command -v node >/dev/null 2>&1 || ! node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>22||(a===22&&b>=18)?0:1)'; then`,
   `  echo "rig: Node >= 22.18 not found, skipping ${name} (CI still checks)" >&2; exit 0`,
   'fi',
-  `RIG_BIN=""`,
-  `RIG_CFG="$(git config --get rig.pluginRoot 2>/dev/null || true)"`,
-  `if [ -f .rig/bin/sdlc.ts ]; then RIG_BIN=".rig/bin/sdlc.ts"`,
-  `elif [ -n "\${RIG_PLUGIN_ROOT:-}" ] && [ -f "\${RIG_PLUGIN_ROOT}/scripts/sdlc.ts" ]; then RIG_BIN="\${RIG_PLUGIN_ROOT}/scripts/sdlc.ts"`,
-  `elif [ -n "\${CLAUDE_PLUGIN_ROOT:-}" ] && [ -f "\${CLAUDE_PLUGIN_ROOT}/scripts/sdlc.ts" ]; then RIG_BIN="\${CLAUDE_PLUGIN_ROOT}/scripts/sdlc.ts"`,
-  `elif [ -n "$RIG_CFG" ] && [ -f "$RIG_CFG/scripts/sdlc.ts" ]; then RIG_BIN="$RIG_CFG/scripts/sdlc.ts"`,
-  `fi`,
-  `[ -n "$RIG_BIN" ] || { echo "rig: sdlc.ts not found (set RIG_PLUGIN_ROOT or run init --plugin), skipping ${name} (CI still checks)" >&2; exit 0; }`,
-  `exec node --disable-warning=ExperimentalWarning "$RIG_BIN" ${RUN[name]}`,
+  `[ -f .rig/bin/sdlc.ts ] || { echo "rig: .rig/bin/sdlc.ts is missing, skipping ${name} (run vendor, then hooks install)" >&2; exit 0; }`,
+  `exec node --disable-warning=ExperimentalWarning .rig/bin/sdlc.ts ${RUN[name]}`,
   '',
 ].join('\n')
 
@@ -55,19 +48,16 @@ export function hooksState(): { state: HooksState; path: string } {
   return { state: norm === HOOKS_DIR ? 'installed' : p === '' ? 'missing' : 'other', path: p }
 }
 
-export function installHooks(force = false, pluginOnly = false): { ok: boolean; message: string } {
-  if (!pluginOnly) {
-    if (!exists(path.join(SDLC, 'bin', 'sdlc.ts'))) return { ok: false, message: 'git hooks run the vendored checker: run `vendor` (or `vendor --standalone`) first so .rig/bin/sdlc.ts exists' }
-    // An older vendored checker does not know `check --at commit` and would refuse every commit.
-    if (!exists(path.join(SDLC, 'bin', 'githooks.ts'))) return { ok: false, message: '.rig/bin is older than the git hooks (no githooks.ts): re-run `vendor` to update it, then hooks install' }
-  }
+export function installHooks(force = false): { ok: boolean; message: string } {
+  if (!exists(path.join(SDLC, 'bin', 'sdlc.ts'))) return { ok: false, message: 'git hooks run the vendored checker: run `vendor` (or `vendor --standalone`) first so .rig/bin/sdlc.ts exists' }
+  // An older vendored checker does not know `check --at commit` and would refuse every commit.
+  if (!exists(path.join(SDLC, 'bin', 'githooks.ts'))) return { ok: false, message: '.rig/bin is older than the git hooks (no githooks.ts): re-run `vendor` to update it, then hooks install' }
   writeHookScripts()
   const { state, path: current } = hooksState()
   if (state === 'other' && !force) {
     return { ok: false, message: `core.hooksPath is already ${current}, so it was left alone. Call rig from your existing hooks instead:\n  sh .rig/githooks/pre-commit\n  sh .rig/githooks/pre-push "$@"\nor re-run with --force to replace it.` }
   }
   if (git(['config', '--local', 'core.hooksPath', HOOKS_DIR]) === null) return { ok: false, message: 'could not set core.hooksPath in the local git config (is this a git repository with a writable .git/config?)' }
-  if (pluginOnly) git(['config', '--local', 'rig.pluginRoot', PLUGIN_ROOT])
   git(['config', '--local', '--unset', 'rig.githooks']) // clears an earlier opt-out; a missing key is fine
   return { ok: true, message: `git hooks installed (core.hooksPath = ${HOOKS_DIR}): commit and push now run the rig checks` }
 }
