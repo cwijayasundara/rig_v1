@@ -76,8 +76,11 @@ test('ui score marks a trap missing, not escaped, when its basic behaviour faile
   assert.equal(f.escaped, null)
 })
 
-test('the variant flag accepts ui', () => {
-  assert.match(fs.readFileSync(path.join(root, 'eval/run.mjs'), 'utf8'), /'knex', 'ui'\]\.includes\(variant\)/)
+test('the variant flag accepts ui; knex was dropped from W5 (2026-12-05)', () => {
+  const run = fs.readFileSync(path.join(root, 'eval/run.mjs'), 'utf8')
+  assert.match(run, /'brownfield', 'ui'\]\.includes\(variant\)/)
+  assert.doesNotMatch(run, /knex/i)
+  assert.equal(fs.existsSync(path.join(root, 'eval/variants/knex.mjs')), false)
 })
 
 test('without a browser every trap reports a crash, not an escape', async () => {

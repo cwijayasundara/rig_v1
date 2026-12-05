@@ -41,9 +41,9 @@ Marked from the code and git log; no spec was run for this check.
 | G0 waiver requests | Implemented | `772c7f1`, `98853b7`; `rig-check.yml` still has no `pull_request_review` trigger (re-run is done by `rig-approved`, `8f4a24c`) |
 | G1 `plan-check` | Implemented | `e1da14b`, `c43ee69` |
 | Fixes after v0.11.0: rig-on routing, knownRed at turn cadence, `test:changed` | Implemented, **not released** | `0ea67ba`, `aaedb77`, `12bd494`; CHANGELOG "Unreleased" is empty |
-| W5 knex variant (tasks, patches, checks, specs) | Implemented, **not run live**, no result recorded | `6d480e6` to `834362b`; `eval/knex.test.mjs` is deleted in the working tree, uncommitted |
-| W5 U0 UI variant | **Not implemented**; design only | `docs/superpowers/specs/2026-11-14-u0-ui-task-design.md` (untracked); no plan |
-| W5 exit (2 traps escape rig-on) | **Not measured** | No knex or ui results in `eval/results/` |
+| W5 knex variant | **Dropped 2026-12-05**, never run live | Built `6d480e6` to `834362b`; deleted by the maintainer's decision (Results) |
+| W5 U0 UI variant | Implemented, **not run live** | `6a3f0f2` (`eval/variants/ui.mjs`) |
+| W5 exit (2 traps escape rig-on) | **Not measured** | UI only now; no ui results in `eval/results/` |
 | W6, W7, W8 | Not started | Gated on W5 |
 | G2, G3, G4; N2, N4, R1, R2; U1–U3; prod Phase 4 | Not started (deferred by design) | |
 | Open decisions (all three docs) | Unanswered; defaults apply | |
@@ -94,6 +94,10 @@ is nothing to fix and no way to tell which new item earns its cost.
 
 ## Results
 
+- **2026-12-05, knex dropped from W5 (maintainer).** The knex variant tested an outside SQL library unlike the repos rig is used
+  on, and needed upstream plumbing (sqlite3 rebuild, mock-fs, a patched test config). W5 runs the U0 UI task only, `sonnet-rig-on`,
+  3 runs. The "repo too big to read whole" question is left unmeasured; a brownfield variant built on a repo like the real targets
+  can take its place later.
 - **2026-11-14, W0 exit gate:** failed, so the kill rule applies (`eval/results/2026-11-14-traps-bare.jsonl`, seed 172907).
   - Bare Sonnet and bare Haiku each ran 3 times on `traps`. All 6 runs scored 47/47 with 0 of 5 traps escaped, for $1.43 in total
     (Sonnet $0.42 a run, Haiku $0.05 a run).
