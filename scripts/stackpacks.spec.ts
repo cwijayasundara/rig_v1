@@ -6,6 +6,8 @@ import path from 'node:path'
 import { loadPacks, parsePack, detectStacks, packRegistry, PACKS_DIR } from './stackpacks.ts'
 import { adaptPack } from './stackadapt.ts'
 import { NOT_RUN_HERE } from './sensors.ts'
+import { runCommand } from './runs.ts'
+import { lastNumber } from './counts.ts'
 
 const STACKS = ['node', 'angular', 'python', 'go', 'rust', 'java-maven', 'java-gradle', 'dotnet']
 
@@ -198,4 +200,34 @@ test('a uv python project runs its tools through uv run, so they see the project
   // mutmut 2.x has a `version` command and no --version option: the probe must not read an installed 2.5.1 as missing.
   assert.doesNotMatch(uv['mutation-diff'] + plain['mutation-diff'], /mutmut --version/)
   assert.match(plain.types, /^mypy /)
+  assert.match(uv['types-strict']!, /uv run mypy --version[\s\S]*uv run mypy --strict /)
+  assert.match(plain['types-strict']!, /command -v mypy[\s\S]*\$\(mypy --strict /)
+})
+
+// F3 (reports/Verification deep dive.md): strict typing is opt-in, and once on, its error count may only go down.
+// The command runs here against a fake tool on PATH: errors are counted, and a missing or crashing tool fails instead of printing 0.
+test('node and python ship an opt-in types-strict ratchet that counts strict errors and fails when the checker cannot run', () => {
+  const { packs } = loadPacks(PACKS_DIR)
+  const fake = (name: string, body: string): string => {
+    const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'rig-strict-'))
+    fs.writeFileSync(path.join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 })
+    return bin
+  }
+  const tools: Record<string, { tool: string; errors: string; clean: string; crash: string }> = {
+    python: { tool: 'mypy', errors: 'echo "a.py:1: error: Missing type"; echo "b.py:2: error: Any"; echo "Found 2 errors in 2 files"; exit 1', clean: 'echo "Success: no issues found in 3 source files"; exit 0', crash: 'echo "mypy: error: bad config" >&2; exit 2' },
+    node: { tool: 'npx', errors: '[ "$3" = "--version" ] && exit 0; echo "src/a.ts(1,1): error TS7006: x"; echo "src/b.ts(2,2): error TS2532: y"; echo "src/c.ts(3,3): error TS2532: z"; exit 2', clean: 'exit 0', crash: '[ "$3" = "--version" ] && exit 0; echo "error TS5023: Unknown compiler option" ; exit 1' },
+  }
+  for (const [stack, t] of Object.entries(tools)) {
+    const s = (packs.find(p => p.stack === stack)?.sensors as { id: string; cmd?: string; enabled?: boolean; ratchet?: string; blocks?: boolean }[] | undefined)?.find(x => x.id === 'types-strict')
+    assert.ok(s?.cmd, `${stack} has types-strict`)
+    assert.equal(s.enabled, false, `${stack}: opt-in`)
+    assert.equal(s.ratchet, 'down'); assert.equal(s.blocks, true)
+    const run = (bin: string) => runCommand(s.cmd!, { env: { PATH: `${bin}:/usr/bin:/bin` } })
+    const bad = run(fake(t.tool, t.errors))
+    assert.equal(bad.exit, 0, `${stack}: ${bad.tail}`); assert.equal(lastNumber(bad.tail), stack === 'node' ? 3 : 2, bad.tail)
+    const ok = run(fake(t.tool, t.clean))
+    assert.equal(ok.exit, 0, ok.tail); assert.equal(lastNumber(ok.tail), 0, ok.tail)
+    assert.notEqual(run(fake(t.tool, t.crash)).exit, 0, `${stack}: a crash is not a count`)
+    assert.notEqual(run(fake('unrelated', 'exit 0')).exit, 0, `${stack}: a missing tool is not a count`)
+  }
 })
