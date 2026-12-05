@@ -44,7 +44,7 @@ export const loadErrorOnly = (tail: string): boolean => LOAD_ERROR.test(tail) &&
 
 export const SUPPRESSIONS: RegExp[] = [
   /eslint-disable/, /@ts-(?:ignore|expect-error|nocheck)\b/, /#\s*type:\s*ignore/, /#\s*noqa\b/, /pylint:\s*disable/,
-  /\/\/\s*nolint\b/, /@SuppressWarnings\b/, /rubocop:disable/, /#\s*pragma:\s*no\s*cover/, /istanbul\s+ignore/, /\bnosemgrep\b/,
+  /\/\/\s*nolint\b/, /@SuppressWarnings\b/, /rubocop:disable/, /#\s*pragma:\s*no\s*cover/, /istanbul\s+ignore/, /\bnosemgrep\b/, /\bsuppress_health_check\b/,
 ]
 
 const REASONED = /(?:\s--\s*|\bbecause\b\s*)\S/i

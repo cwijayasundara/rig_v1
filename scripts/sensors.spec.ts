@@ -77,11 +77,13 @@ test('rewritten snapshots warn', () => {
 })
 
 test('suppression comments block unless they carry a reason', () => {
-  for (const line of ['// eslint-disable-next-line no-console', 'x = y  # type: ignore', 'import os  # noqa', '// @ts-ignore', '//nolint', '@SuppressWarnings("unchecked")', '# rubocop:disable Metrics/AbcSize', 'exec(cmd) // nosemgrep: javascript.lang.security.detect-child-process']) {
+  for (const line of ['// eslint-disable-next-line no-console', 'x = y  # type: ignore', 'import os  # noqa', '// @ts-ignore', '//nolint', '@SuppressWarnings("unchecked")', '# rubocop:disable Metrics/AbcSize', 'exec(cmd) // nosemgrep: javascript.lang.security.detect-child-process', '@settings(suppress_health_check=[HealthCheck.filter_too_much])', '    suppress_health_check=list(HealthCheck),']) {
     assert.equal(blocks(suppressions([fd('src/a.ts', [line])], reg())).length, 1, line)
   }
   assert.equal(suppressions([fd('src/a.ts', ['// eslint-disable-next-line no-console -- the CLI prints by design'])], reg()).length, 0)
   assert.equal(suppressions([fd('src/a.py', ['x = y  # type: ignore because the stub is wrong upstream'])], reg()).length, 0)
+  // A property test that silences Hypothesis's health checks may be discarding most of its inputs: it needs a reason too.
+  assert.equal(suppressions([fd('tests/test_a.py', ['@settings(suppress_health_check=[HealthCheck.too_slow])  # because the parser fixture is large'])], reg()).length, 0)
   assert.equal(suppressions([fd('README.md', ['use // eslint-disable sparingly'])], reg()).length, 0)
   // Vendored harness files (rig's own templates and scripts) under .rig/ (rig's own templates and scripts) are not the project's suppressions.
   assert.equal(suppressions([fd('.rig/templates/slices/python/files/tests/test_x.py', ['from x import y  # noqa: E402'])], reg()).length, 0)
