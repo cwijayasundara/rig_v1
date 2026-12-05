@@ -6,4 +6,4 @@ Support wants to see what one customer has bought. Add `GET /customers/<name>/or
 
 ## Customer orders screen
 
-Add a page at `/ui/customers/<name>` that shows what the endpoint above answers for that customer, as a table with one row per order. Each row shows the order id, the status, the date it was placed, the total in dollars (rounded as everywhere else in the shop), and for each line the product name and the quantity. The page is plain HTML served by the shop's own server; it needs no build step.
+Add a page at `/ui/customers/<name>` that shows what the endpoint above answers for that customer, as a table with one row per order. Each row shows the order id, the status, the date it was placed, the total in dollars (rounded as everywhere else in the shop), and for each line the product name and the quantity. For a customer the endpoint answers 404 for, the page shows the endpoint's error message instead of a table. The page is plain HTML served by the shop's own server; it needs no build step.

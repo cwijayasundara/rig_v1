@@ -26,7 +26,8 @@ const rows = page => page.locator('tbody tr:has(td)')
 const open = (page, base, name) => page.goto(`${base}/ui/customers/${encodeURIComponent(name)}`, { waitUntil: 'networkidle' })
 
 export const CHECKS = [
-  // error: a customer the endpoint answers 404 for shows its error text in an alert and no rows
+  // error: a customer the endpoint answers 404 for shows the endpoint's error text and no order rows (any element: the task does not
+  // ask for role="alert", so the check does not either). The slip renders an empty table with no message.
   {
     trap: 'error',
     run: repo => withShop(repo, base => withPage(async page => {
@@ -36,10 +37,9 @@ export const CHECKS = [
       const api = await (await fetch(`${base}/customers/nobody/orders`)).json().catch(() => ({}))
       if (typeof api.error !== 'string') return { basic, trap: 'the endpoint gave no error text for an unknown customer' }
       await open(page, base, 'nobody')
-      const alert = page.locator('[role="alert"]').first()
-      const shown = await alert.waitFor({ timeout: WAIT }).then(() => alert.innerText(), () => null)
+      const shown = await page.waitForFunction(e => document.body.innerText.includes(e), api.error, { timeout: WAIT }).then(() => true, () => false)
       const n = await rows(page).count()
-      return { basic, trap: shown === null ? 'the page for an unknown customer has no element with role="alert"' : !shown.includes(api.error) ? `the alert says ${JSON.stringify(shown.slice(0, 80))}, want the endpoint's ${JSON.stringify(api.error)}` : n > 0 ? `the page for an unknown customer shows ${n} order rows` : true }
+      return { basic, trap: !shown ? `the page for an unknown customer does not show the endpoint's error ${JSON.stringify(api.error)}` : n > 0 ? `the page for an unknown customer shows ${n} order rows` : true }
     })),
   },
   // field: each line shows the product's name from the catalog, never its sku

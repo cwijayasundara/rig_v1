@@ -110,6 +110,20 @@ test('ui checks: each slip fails only its own trap and keeps the basic behaviour
   }
 })
 
+// W5 (2026-12-05): the task asks that the page show the endpoint's error, not how. Every rig-on run showed it in a <p> and was scored an
+// escape because the check wanted role="alert", which nothing in the task or the repo asks for. The check now tests what the task says.
+test('ui checks: an unknown customer\'s error shown as plain text passes the error trap; only the blank table fails it', { skip }, async () => {
+  const dir = build()
+  const page = path.join(dir, 'src/http/customer-page.js')
+  fs.writeFileSync(page, fs.readFileSync(page, 'utf8').replace('<div role="alert">${esc(answer.body.error)}</div>', '<p>${esc(answer.body.error)}</p>'))
+  const r = await checks(dir)
+  assert.deepEqual([r.traps, r.failures], [{ error: true, field: true }, []], JSON.stringify(r))
+})
+
+test('the screen task says what the page shows for a customer the endpoint answers 404 for', () => {
+  assert.match(ISSUES[1] ?? '', /404[^.]*error/)
+})
+
 test('the reference page decodes a name with a space and escapes markup, in the table and in the alert', { skip }, async () => {
   const dir = build()
   const { start, stop } = await import('../tests/e2e/fixtures/tooling/scripts/contract.mjs')
