@@ -68,3 +68,11 @@ test('the testing guide names the flaky policy, property laws and differential t
   assert.match(g, /round trip[\s\S]*idempotency[\s\S]*equivalence/)
   assert.match(g, /old system is the oracle/)
 })
+
+test('a property in the testing guide must be able to fail: an input that reaches the law, a breaking change, an expected value from the rule', () => {
+  const rule = read('guides/testing.md').split('\n').find(l => l.startsWith('13. ')) ?? ''
+  assert.match(rule, /input that reaches/)
+  assert.match(rule, /one-line change[^.]*makes it fail/)
+  assert.match(rule, /from the spec or the documented rule, never from the code under test/)
+  assert.match(rule, /catch-all/)
+})
