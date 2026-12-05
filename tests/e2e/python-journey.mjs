@@ -1,4 +1,5 @@
-// The whole harness on a real Python repo, on demand: node tests/e2e/python-journey.mjs [--out DIR] [--keep] [--wiki] [--until init|chart-0|sprint-0|chart-1]
+// The whole harness on a real Python repo, on demand: node tests/e2e/python-journey.mjs [--out DIR] [--keep] [--wiki] [--until init|chart-0|sprint-0|chart-1] [--reference DIR]
+// --reference writes a clean copy of the finished repo to DIR, with its history, ready to push as the reference repo (only after a green run).
 // --until stops after that stage and keeps the sandbox: the live loop test (loops-live.mjs) starts its model sessions from there.
 // Outside npm test (uv, network downloads, about 5 minutes, no model cost). It replays one recorded project through every deterministic
 // step a person's run takes, with the real tools and the repo's own git hooks, and no remote (the solo-developer case):
@@ -10,9 +11,11 @@
 // model cost, at most $1 a change) and checks every change ships it; without the flag `pr` runs with --no-wiki and the run stays free.
 import fs from 'node:fs'
 import path from 'node:path'
+import os from 'node:os'
 import { spawnSync } from 'node:child_process'
 import { Checks } from './lib/checks.mjs'
 import { arg } from '../../eval/lib/cli.mjs'
+import { exportReference, referenceReadme } from './lib/reference.mjs'
 
 const HERE = import.meta.dirname
 const PLUGIN = path.resolve(HERE, '../..')
@@ -22,9 +25,11 @@ const dir = path.resolve(arg('out', path.join(HERE, 'out', 'python-journey', sta
 const c = new Checks('python journey')
 const WIKI = process.argv.includes('--wiki')
 const UNTIL = arg('until', '')
+const REF = arg('reference', '')
 const stage = name => { if (UNTIL !== name) return; c.print(); console.log(`\nsandbox: ${dir} (stopped after ${name})`); process.exit(c.failed.length ? 1 : 0) }
 
 if (spawnSync('uv', ['--version'], { encoding: 'utf8' }).status !== 0) { console.log('SKIP  python journey: uv not found'); process.exit(process.argv.includes('--require') ? 1 : 0) }
+if (REF && fs.existsSync(REF) && fs.readdirSync(REF).length) { console.error(`${REF} is not empty: pass an empty --reference`); process.exit(2) }
 fs.mkdirSync(dir, { recursive: true })
 if (fs.readdirSync(dir).length) { console.error(`${dir} is not empty: pass an empty --out`); process.exit(2) }
 
@@ -147,5 +152,15 @@ await c.check('brownfield: nothing is left to start and the tree is clean', () =
 
 c.print()
 console.log(`\nsandbox: ${dir}`)
+if (REF && c.failed.length) console.log('no reference written: the journey failed')
+else if (REF) {
+  const version = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin/plugin.json'), 'utf8')).version
+  const sha = spawnSync('git', ['-C', PLUGIN, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).stdout.trim()
+  const { rewritten } = exportReference({
+    from: dir, to: path.resolve(REF), readme: referenceReadme({ version, sha, change: 'remove-item' }),
+    replace: [[fs.realpathSync(dir), '<repo>'], [dir, '<repo>'], [PLUGIN, '<rig>'], [os.homedir(), '~']],
+  })
+  console.log(`reference: ${path.resolve(REF)} (rewrote ${rewritten.length} file(s))`)
+}
 if (c.failed.length) process.exitCode = 1
 else if (!process.argv.includes('--keep')) fs.rmSync(dir, { recursive: true, force: true })
