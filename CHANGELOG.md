@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Eval:** the W5 `knex` variant is removed (never run live); W5 runs the UI task only (`docs/proposals/2026-11-14-implementation-order.md`, Results).
 - **`/rig:init` installs the full copy again, and `init --plugin` vendors the checker again.** A refactor had made plugin-only the default and removed `.rig/bin/`, which `rig-check.yml` needs: a new repo's first PR would have failed with "run sdlc.ts vendor and commit .rig/bin". A repo initialised in between runs `/rig:init` again, or `sdlc.ts vendor`, and commits `.rig/bin`.
 - **`pr` builds the code wiki again, before it commits.** It had synced only a wiki that already existed, in the background, so the change's commit never carried it.
 - **The dream workflow finds its script.** `templates/rig-dream.yml` ran `.rig/bin/scripts/sdlc.ts`, which does not exist; it runs `.rig/bin/sdlc.ts`. A repo that copied the template needs the new line.
