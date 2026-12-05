@@ -42,9 +42,10 @@ Marked from the code and git log; no spec was run for this check.
 | G1 `plan-check` | Implemented | `e1da14b`, `c43ee69` |
 | Fixes after v0.11.0: rig-on routing, knownRed at turn cadence, `test:changed` | Implemented, **not released** | `0ea67ba`, `aaedb77`, `12bd494`; CHANGELOG "Unreleased" is empty |
 | W5 knex variant | **Dropped 2026-12-05**, never run live | Built `6d480e6` to `834362b`; deleted by the maintainer's decision (Results) |
-| W5 U0 UI variant | Implemented, **not run live** | `6a3f0f2` (`eval/variants/ui.mjs`) |
-| W5 exit (2 traps escape rig-on) | **Not measured** | UI only now; no ui results in `eval/results/` |
-| W6, W7, W8 | Not started | Gated on W5 |
+| W5 U0 UI variant | Run live 2026-12-05 | `6a3f0f2`; error check fixed 2026-12-05 (Results) |
+| W5 exit (2 traps escape rig-on) | **Not met: 0 escapes**, so skip to W8 | `eval/results/2026-12-05.jsonl` (Results) |
+| W6, W7 | Skipped by the W5 exit rule | Revisit if a brownfield variant on a repo like the real targets lets traps through |
+| W8 | Next | |
 | G2, G3, G4; N2, N4, R1, R2; U1–U3; prod Phase 4 | Not started (deferred by design) | |
 | Open decisions (all three docs) | Unanswered; defaults apply | |
 
@@ -94,6 +95,14 @@ is nothing to fix and no way to tell which new item earns its cost.
 
 ## Results
 
+- **2026-12-05, W5 exit: 0 escapes, so skip to W8.** `ui`, `sonnet-rig-on`, 3 runs, seed 557535, plugin `70fb6db`, $1.21
+  (`eval/results/2026-12-05.jsonl`). The `field` trap was caught 3 of 3.
+  - The raw rows score the `error` trap as escaped 3 of 3, but the check was unsound: it wanted the unknown customer's error in a
+    `role="alert"` element, which neither the task nor the repo asks for. Every run showed the endpoint's error text (in a `<p>`).
+  - The check now tests what the task says (the error text shows, no order rows), and the task says what the page shows for a 404
+    customer. A spec keeps the blank-table slip failing it. Re-scored offline with the fixed check, all 3 saved sandboxes pass both
+    traps and every basic check: 0 escapes, 3 of 3 accepted. The raw rows are left as they were run.
+  - Limits: one task, 3 runs; the large-repo question is unmeasured since knex was dropped.
 - **2026-12-05, knex dropped from W5 (maintainer).** The knex variant tested an outside SQL library unlike the repos rig is used
   on, and needed upstream plumbing (sqlite3 rebuild, mock-fs, a patched test config). W5 runs the U0 UI task only, `sonnet-rig-on`,
   3 runs. The "repo too big to read whole" question is left unmeasured; a brownfield variant built on a repo like the real targets
