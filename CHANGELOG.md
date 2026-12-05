@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Docs:** `docs/QUICKSTART.md`, a teammate's first hour on a team repo (install at project scope, init, CI, first change), linked from the README.
+- **E2E:** `node tests/e2e/python-journey.mjs --reference DIR` writes the finished journey as a clean reference repo with its history, local paths replaced and a `REFERENCE.md`.
 - **Eval:** the `ui` variant's `error` check tests what the task asks (the endpoint's error text shows, no order rows), not a `role="alert"` element; the task now says what the page shows for a 404 customer. W5 result: 0 escapes, so W8 is next.
 - **Eval:** the W5 `knex` variant is removed (never run live); W5 runs the UI task only (`docs/proposals/2026-11-14-implementation-order.md`, Results).
 - **`/rig:init` installs the full copy again, and `init --plugin` vendors the checker again.** A refactor had made plugin-only the default and removed `.rig/bin/`, which `rig-check.yml` needs: a new repo's first PR would have failed with "run sdlc.ts vendor and commit .rig/bin". A repo initialised in between runs `/rig:init` again, or `sdlc.ts vendor`, and commits `.rig/bin`.

@@ -45,7 +45,7 @@ Marked from the code and git log; no spec was run for this check.
 | W5 U0 UI variant | Run live 2026-12-05 | `6a3f0f2`; error check fixed 2026-12-05 (Results) |
 | W5 exit (2 traps escape rig-on) | **Not met: 0 escapes**, so skip to W8 | `eval/results/2026-12-05.jsonl` (Results) |
 | W6, W7 | Skipped by the W5 exit rule | Revisit if a brownfield variant on a repo like the real targets lets traps through |
-| W8 | Next | |
+| W8 | Built 2026-12-05 (trimmed): quickstart and a generated reference repo; the exit test is the maintainer's | `feat/w8-adoption` (Results) |
 | G2, G3, G4; N2, N4, R1, R2; U1–U3; prod Phase 4 | Not started (deferred by design) | |
 | Open decisions (all three docs) | Unanswered; defaults apply | |
 
@@ -95,6 +95,12 @@ is nothing to fix and no way to tell which new item earns its cost.
 
 ## Results
 
+- **2026-12-05, W8 trimmed and built (maintainer).** The first adopter is a teammate in the org, on a repo their team owns. No
+  floor-only package (the full harness is the only install) and no public marketplace submission (an org installs from its own fork
+  at `--scope project`). Built: `docs/QUICKSTART.md`, linked from the README's Install section, and
+  `node tests/e2e/python-journey.mjs --reference DIR`, which writes the finished Python journey as a clean repo with its history and a
+  `REFERENCE.md`, after a green run only. The maintainer generates and pushes the reference repo, and runs the exit test: one
+  teammate installs rig on their own repo from the quickstart with no help.
 - **2026-12-05, W5 exit: 0 escapes, so skip to W8.** `ui`, `sonnet-rig-on`, 3 runs, seed 557535, plugin `70fb6db`, $1.21
   (`eval/results/2026-12-05.jsonl`). The `field` trap was caught 3 of 3.
   - The raw rows score the `error` trap as escaped 3 of 3, but the check was unsound: it wanted the unknown customer's error in a
