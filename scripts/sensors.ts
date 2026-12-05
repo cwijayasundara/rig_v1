@@ -36,6 +36,11 @@ const perTargetRanNothing = (tail: string): boolean => /\brunning 0 tests\b/i.te
 // A check that exits 0 after printing one of these did not look at the code here (stack packs: no layers config, no Semgrep, nothing to audit): evidence must not call it a pass.
 export const NOT_RUN_HERE = /\b(?:not enforced here|does not run here|could not scan here|nothing to audit)\b/
 export const ranNothing = (tail: string): boolean => RAN_NOTHING.some(re => re.test(tail)) || perTargetRanNothing(tail)
+// A red that is only a missing import, a missing symbol or a collection error shows the tests need new code, not which
+// behaviour fails without it. A file that fails to load prints ✖ / not ok too, so those never count as an assertion.
+const LOAD_ERROR = /error during collection|ModuleNotFoundError|ImportError|Cannot find module|ERR_MODULE_NOT_FOUND|does not provide an export named|Failed to load url|has no exported member|Test suite failed to run|cannot find symbol|cannot find (function|value|type|package)|undefined: \w|unresolved import|could not compile|\[build failed\]|error CS0103|error CS0246|does not exist in the current context/i
+const ASSERTION_OUTPUT = /AssertionError|\bassert(ion)?\b|expected:|Expected:|toBe|toEqual|but was|--- FAIL/
+export const loadErrorOnly = (tail: string): boolean => LOAD_ERROR.test(tail) && !ASSERTION_OUTPUT.test(tail)
 
 export const SUPPRESSIONS: RegExp[] = [
   /eslint-disable/, /@ts-(?:ignore|expect-error|nocheck)\b/, /#\s*type:\s*ignore/, /#\s*noqa\b/, /pylint:\s*disable/,
