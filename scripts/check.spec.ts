@@ -248,6 +248,20 @@ test('ship: new tests that fail on the base prove red; tests that already pass t
   assert.match(weak.stdout, /\[red-proof\][\s\S]*already pass on the base/)
 })
 
+test('ship: a bugfix\'s red must be an assertion on the base; a red that is only a load error proves nothing about the bug', () => {
+  featureRepo()
+  sdlc(repo, ['new', 'coerce', '--type', 'bugfix'])
+  approve('coerce', '- B1 add coerces numeric strings')
+  write(repo, 'src/add.js', 'export const add = (a, b) => Number(a) + Number(b)\nexport const addAll = (xs) => xs.reduce(add, 0)\n')
+  write(repo, 'test/coerce.test.js', "import { test } from 'node:test'\nimport assert from 'node:assert'\nimport { addAll } from '../src/add.js'\ntest('B1 coerces', () => assert.equal(addAll(['1', 2]), 3))\n")
+  const load = check('--at', 'ship', '--base', 'main', '--slug', 'coerce')
+  assert.equal(load.code, 1, load.stdout)
+  assert.match(load.stdout, /\[red-proof\][\s\S]*load error/)
+  write(repo, 'test/coerce.test.js', "import { test } from 'node:test'\nimport assert from 'node:assert'\nimport { add } from '../src/add.js'\ntest('B1 coerces', () => assert.equal(add('1', 2), 3))\n")
+  const ok = check('--at', 'ship', '--base', 'main', '--slug', 'coerce')
+  assert.equal(ok.code, 0, ok.stdout)
+})
+
 test('ship: a refactor\'s characterization tests must pass on the base, not fail', () => {
   featureRepo()
   sdlc(repo, ['new', 'tidy', '--type', 'refactor'])

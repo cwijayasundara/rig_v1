@@ -7,6 +7,7 @@ import { runCommand } from './runs.ts'
 import { withBaseTree } from './basetree.ts'
 import { SECRETISH } from './app.ts'
 import { treeStamp } from './stamp.ts'
+import { behaviourIds, loadErrorOnly } from './sensors.ts'
 
 export type Row = { id: string; adversary: string; title: string; breaks: string; cmd: string; match?: string; exit: number; tail: string }
 export type Verdict = { status: 'reproduced' | 'dismissed'; why?: string }
@@ -15,11 +16,20 @@ const MAX_FINDINGS = 20, TIMEOUT = 60_000
 const rowsPath = (slug: string): string => path.join(CHANGES, slug, 'interrogate.jsonl')
 export const resultPath = (slug: string): string => path.join(CHANGES, slug, 'evidence', 'interrogate.json')
 
-// The rule, with no model in it: the command must fail on the clean checkout, show the stated failure, and name what it breaks.
-export function judge(r: Pick<Row, 'breaks' | 'match'>, rerun: { exit: number; tail: string }): Verdict {
-  if (!r.breaks.trim()) return { status: 'dismissed', why: 'it cites no behaviour or criterion it breaks' }
+// What a finding may cite: the change's B-numbered behaviours and, when it has an intent map, its C-numbered clauses.
+export function citable(slug: string): string[] {
+  const text = (f: string): string => { try { return fs.readFileSync(path.join(CHANGES, slug, f), 'utf8') } catch { return '' } }
+  return [...behaviourIds(text('spec.md'), 'Behaviours'), ...new Set(text('intent-map.md').match(/^### C\d+\b/gm)?.map(h => h.slice(4)) ?? [])]
+}
+const cites = (breaks: string, ids: string[]): boolean => (breaks.match(/\b[BC]\d+\b/g) ?? []).some(id => ids.includes(id))
+
+// The rule, with no model in it: the command must fail on the clean checkout for a behaviour's reason (not because it cannot load),
+// show the stated failure, and name a behaviour or clause of this change that it breaks.
+export function judge(r: Pick<Row, 'breaks' | 'match'>, rerun: { exit: number; tail: string }, ids: string[]): Verdict {
+  if (!r.breaks.trim() || !cites(r.breaks, ids)) return { status: 'dismissed', why: `it cites no behaviour or clause of this change (${ids.join(', ') || 'none in spec.md'})` }
   if (rerun.exit === 124) return { status: 'dismissed', why: 'the command timed out' }
   if (rerun.exit === 0) return { status: 'dismissed', why: 'the command passes on a clean checkout of the committed code' }
+  if (loadErrorOnly(rerun.tail)) return { status: 'dismissed', why: 'it fails to load (a missing module, symbol or collection error), not on a broken behaviour' }
   if (r.match) { try { if (!new RegExp(r.match).test(rerun.tail)) return { status: 'dismissed', why: 'the output does not show the stated failure' } } catch { return { status: 'dismissed', why: 'the match is not a valid pattern' } } }
   return { status: 'reproduced' }
 }
@@ -29,7 +39,9 @@ const str = (args: Args, k: string): string => (typeof args.opt[k] === 'string' 
 
 function record(slug: string, args: Args): void {
   const cmd = (args.rest ?? []).join(' ').trim(), title = str(args, 'title'), breaks = str(args, 'breaks'), adversary = str(args, 'adversary')
-  if (!cmd || title.length < 5 || !breaks || !adversary) fail('usage: interrogate record <slug> --adversary <model> --title "<finding>" --breaks "<B-number, AC id or the intent it breaks>" [--match <regex>] -- <command that exits non-zero while the bug is present>')
+  if (!cmd || title.length < 5 || !breaks || !adversary) fail('usage: interrogate record <slug> --adversary <model> --title "<finding>" --breaks "<B-number or C-number it breaks>" [--match <regex>] -- <command that exits non-zero while the bug is present>')
+  const ids = citable(slug)
+  if (!cites(breaks, ids)) fail(`interrogate: --breaks must name a behaviour or clause of ${slug}: ${ids.join(', ') || 'spec.md has no B-numbered behaviours'}`)
   const rows = readJsonl<Row>(rowsPath(slug))
   if (rows.length >= MAX_FINDINGS) fail(`interrogate: ${MAX_FINDINGS} findings recorded already (the limit per change)`)
   if (rows.some(r => r.cmd === cmd)) return out('interrogate: this command is already recorded')
@@ -46,7 +58,8 @@ function verify(slug: string): void {
   if (dirty.length) fail(`interrogate: commit first; the rerun uses the committed code and ${dirty.length} file(s) are not committed (${dirty.slice(0, 3).join(', ')})`)
   const reran = withBaseTree('HEAD', dir => rows.map(r => run(r.cmd, dir)))
   if (!reran.ok) fail(`interrogate: ${reran.error}`)
-  const judged = rows.map((r, i) => ({ ...r, ...judge(r, reran.value[i]!), ...{ tail: reran.value[i]!.tail.slice(-1500), exit: reran.value[i]!.exit } }))
+  const ids = citable(slug)
+  const judged = rows.map((r, i) => ({ ...r, ...judge(r, reran.value[i]!, ids), ...{ tail: reran.value[i]!.tail.slice(-1500), exit: reran.value[i]!.exit } }))
   const result: Result = { tree: treeStamp(), at: new Date().toISOString(), found: rows.length, reproduced: judged.filter(r => r.status === 'reproduced').length, dismissed: judged.filter(r => r.status === 'dismissed').length, rows: judged }
   writeAtomic(resultPath(slug), JSON.stringify(result, null, 2) + '\n')
   out([`interrogate: ${result.found} found, ${result.reproduced} reproduced, ${result.dismissed} dismissed`, ...judged.map(r => `${r.id} ${r.status}${r.why ? ` (${r.why})` : ''}: ${r.title} [${r.adversary}; breaks ${r.breaks}]\n    ${r.cmd}`)].join('\n'))

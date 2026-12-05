@@ -9,13 +9,13 @@ import { parseRules, formatFindings, warnLines, matchesAny, isTest, isSource, gh
 import { withoutFixtures, testTamper, suppressions, layering, size, secretsInDiff, rulesSensor, harnessTamper, isProtected, behaviourIds, behaviourText, missingBehaviours, ranNothing } from './sensors.ts'
 import { readBaseline, snapshot, turnDiff, fileDiff, branchDiff, showAt, fileLines, stagedDiff, showStaged } from './diffs.ts'
 import { runCommand, recordRun, normCmd } from './runs.ts'; import { sensorCites } from './sensorcite.ts'
-import { withBaseTree } from './basetree.ts'
+import { proofOnBase } from './redproof.ts'
 import { activeSlug, approvalState, changeType, unapprovedBuild } from './lifecycle.ts'
 import { approvedLayers } from './arch.ts'; import { planCheck, untrackedFindings } from './plancheck.ts'; import { proofFindings } from './proof.ts'
 import { journeyFindings, draftApps } from './app.ts'; import { diffFindings } from './appdiff.ts'; import { testScriptFindings } from './testscripts.ts'
 import { scopeFindings, intentScope, scopeAt } from './scope.ts'
 import { RATCHET_FILE, lastNumber, loadRatchets, judge, tighten, type RatchetWrite } from './counts.ts'
-import { isRegistryShape, parseRegistry, defaultRegistry, updateKnownRed, activeSensors, commandFor, builtinOptions, type Changed, inertSensors, type Registry, type RegistrySensor, type Cadence, type Inert } from './registry.ts'
+import { isRegistryShape, parseRegistry, defaultRegistry, updateKnownRed, activeSensors, commandFor, type Changed, inertSensors, type Registry, type RegistrySensor, type Cadence, type Inert } from './registry.ts'
 import { frozenFindings, runContracts } from './contracts.ts'
 import { intentShipFindings } from './intentmapio.ts'
 import { syncFindings } from './sync.ts'
@@ -177,36 +177,6 @@ function testCorpus(config: Registry, diffs: FileDiff[]): string {
 // Proof against the base, recomputed (no log entry can fake it): the branch's changed tests run on top of the base code.
 // 'red' (feature, bugfix, incident, greenfield): they must FAIL there, so they prove the change.
 // 'green' (refactor): they must PASS there, so they pin the old behaviour the refactor preserves.
-function proofOnBase(slug: string, config: Registry, diffs: FileDiff[], base: string, mode: 'red' | 'green', budgetMs: number): Finding[] {
-  const block = (message: string, fix: string): Finding[] => [{ sensor: 'red-proof', severity: 'block', message, fix }]
-  const id = String(builtinOptions(config, 'red-proof').sensor ?? 'unit')
-  const unit = config.sensors.find(s => s.id === id && s.cmd && s.enabled)
-  const cmd = unit ? commandFor(unit, null) : null
-  const tests = diffs.filter(d => d.status !== 'D' && !d.binary && isTest(d.file, config.paths)).map(d => d.file)
-  // Support files (fixtures, testdata) travel with the tests, or a test that needs them would fail on the base for the wrong reason.
-  const overlay = diffs.filter(d => d.status !== 'D' && !d.binary && (isTest(d.file, config.paths) || matchesAny(d.file, config.paths.testSupport))).map(d => d.file)
-  const t0 = Date.now()
-  const left = (): number => Math.max(1000, budgetMs - (Date.now() - t0))
-  if (!tests.length) return mode === 'red' ? block('no test file changed, so nothing proves this change', 'write the failing test first') : []
-  if (!cmd) return [{ sensor: 'red-proof', severity: 'warn', message: `no unit sensor (${id}) to run the new tests on the base`, fix: 'add a command sensor with id "unit", or set red-proof options.sensor' }]
-  const tree = withBaseTree(base, tmp => {
-    const sanity = runCommand(cmd, { cwd: tmp, timeoutMs: left() })
-    recordRun(slug, { ...sanity, sensor: 'red-proof', source: 'ship' })
-    if (sanity.exit !== 0 || sanity.timedOut) return block("can't establish red: the tests fail on the base even without the new tests", 'make the test command pass from a clean checkout of the base (dependencies, fixtures), or the person waives red-proof')
-    for (const t of overlay) {
-      fs.mkdirSync(path.dirname(path.join(tmp, t)), { recursive: true })
-      fs.copyFileSync(path.join(ROOT, t), path.join(tmp, t))
-    }
-    const run = runCommand(cmd, { cwd: tmp, timeoutMs: left() })
-    if (run.timedOut) return block('proof timed out: the tests did not finish on the base within the budget', 'make the test command faster, or the person waives red-proof')
-    recordRun(slug, mode === 'red' ? { ...run, sensor: 'red-proof', expectFail: true, source: 'ship' } : { ...run, sensor: 'red-proof', source: 'ship' })
-    if (mode === 'red' && run.exit === 0) return block('the new tests already pass on the base: they prove nothing about this change', 'write a test that fails without the change, then make it pass')
-    if (mode === 'green' && run.exit !== 0) return block("the refactor's tests fail on the base: they do not describe the behaviour being preserved", 'write characterization tests that pass on the old code first, then refactor under them')
-    return []
-  }, { prefix: 'rig-red-' })
-  return tree.ok ? tree.value : block(tree.error, 'run `git worktree prune` and retry, check permissions for symlinks, or the person waives red-proof')
-}
-
 function shipVerdicts(slug: string, config: Registry, diffs: FileDiff[], base: string | null, budgetMs: number, planGate: boolean): Finding[] {
   const dir = path.join(CHANGES, slug)
   if (!exists(dir)) return [{ sensor: 'traceability', severity: 'block', message: `unknown change ${slug}`, fix: 'pass a slug that exists under .rig/changes/' }]
@@ -224,7 +194,7 @@ function shipVerdicts(slug: string, config: Registry, diffs: FileDiff[], base: s
   const type = changeType(slug)
   const mode = type === 'feature' || type === 'bugfix' ? 'red' : type === 'refactor' ? 'green' : null
   if (mode && !base) findings.push({ sensor: 'red-proof', severity: 'warn', message: 'no base branch found; proof against the base skipped', fix: 'pass --base <branch>' })
-  else if (mode && base) findings.push(...proofOnBase(slug, config, diffs, base, mode, budgetMs))
+  else if (mode && base) findings.push(...proofOnBase(slug, config, diffs, base, mode, budgetMs, type === 'bugfix'))
   return findings
 }
 

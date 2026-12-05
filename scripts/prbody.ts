@@ -5,7 +5,7 @@ import { defaultRegistry, type Paths } from './registry.ts'
 import { clean, ROOT, SENSORS_JSON, read } from './core.ts'
 import type { Risk } from './risk.ts'
 import type { RunRow } from './runs.ts'
-import { behaviourIds, missingBehaviours, NOT_RUN_HERE } from './sensors.ts'
+import { behaviourIds, loadErrorOnly, missingBehaviours, NOT_RUN_HERE } from './sensors.ts'
 import { sensorCites } from './sensorcite.ts'
 import { parseRegistry, type RegistrySensor } from './registry.ts'
 import path from 'node:path'
@@ -39,10 +39,6 @@ function revert(plan: string): string {
 // Evidence, not claims (proposal 2026-10-29 item 2): what the latest verify's recorded runs show (evidence/runs.jsonl), never the model.
 const plain = (l: string): string => l.replace(/\x1b\[[0-9;]*m/g, '').trim()
 const FAIL_LINE = /\bFAIL(ED)?\b|\bError\b|error:|error\[|✖|not ok|assert|Interrupted|panicked/i
-// A red that is only a missing import, a missing symbol or a collection error shows the tests need new code, not which
-// behaviour fails without it. A file that fails to load prints ✖ / not ok too, so those never count as an assertion.
-const COLLECTION = /error during collection|ModuleNotFoundError|ImportError|Cannot find module|ERR_MODULE_NOT_FOUND|does not provide an export named|Failed to load url|has no exported member|Test suite failed to run|cannot find symbol|cannot find (function|value|type|package)|undefined: \w|unresolved import|could not compile|\[build failed\]|error CS0103|error CS0246|does not exist in the current context/i
-const ASSERTION = /AssertionError|\bassert(ion)?\b|expected:|Expected:|toBe|toEqual|but was|--- FAIL/
 // A fence longer than any backtick run in the text, so a test's output never closes it.
 const fenced = (lines: string[]): string => { const f = '`'.repeat(Math.max(3, ...lines.map(l => Math.max(0, ...(l.match(/`+/g) ?? []).map(m => m.length + 1))))); return `${f}\n${lines.join('\n')}\n${f}` }
 const span = (t: string): string => `\`${t.replace(/`/g, "'")}\``
@@ -54,7 +50,7 @@ function baseProof(runs: RunRow[]): string {
   const tail = red.tail.split('\n').map(plain).filter(Boolean)
   if (red.exit === 0) return `Red proof: none. The new tests passed on the base code (${span(red.cmd)}), and verify passed only because red-proof was waived.`
   const hits = tail.filter(l => FAIL_LINE.test(l)).slice(-6)
-  const weak = COLLECTION.test(red.tail) && !ASSERTION.test(red.tail)
+  const weak = loadErrorOnly(red.tail)
     ? '\n\nWeak red: the tests failed on a missing import, a missing symbol or a collection error, not an assertion. It shows they need the new code, not which behaviour fails without it.' : ''
   return `Red proof: the change's tests ran on the base code and failed (exit ${red.exit}, ${span(red.cmd)}):\n\n${fenced((hits.length ? hits : tail.slice(-3)).map(l => l.slice(0, 200)))}${weak}`
 }
