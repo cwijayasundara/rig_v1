@@ -325,6 +325,8 @@ Computational sensors run at zero tokens and only one inferential review runs pe
 
 ## Install
 
+New to rig on a team repo? Start with the one-page [quickstart](docs/QUICKSTART.md).
+
 The harness lives in each repo it runs on, so a repo never depends on the plugin and you install nothing globally. You need the plugin only to initialise a repo and to upgrade it, and you load it per project.
 
 **Requirements:** Node 22.18 or later, `git`, a POSIX shell (Git for Windows bash on Windows), and Claude Code 2.1.251 or later. macOS, Linux and Windows are supported; CI runs all three. `/rig:pr` and the CI approval check use the GitHub CLI `gh`, which is optional otherwise.
