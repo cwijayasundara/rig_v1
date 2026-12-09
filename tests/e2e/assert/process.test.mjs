@@ -50,3 +50,12 @@ test('a gap over five minutes between events, or the sleep error text, marks the
   const note = { type: 'assistant', timestamp: at(0), message: { id: 'x', content: [{ type: 'text', text: 'API Error: Your computer went to sleep mid-response.' }] } }
   assert.equal(readSession(tmp([note])).slept, true)
 })
+
+
+test('a gap while a tool call is still running (a foreground sub-agent, a long test run) is the tool working, not the machine asleep', () => {
+  const call = (min, id, name) => ({ type: 'assistant', timestamp: at(min), message: { id: 'c' + id, content: [{ type: 'tool_use', id, name, input: {} }] } })
+  const done = (min, id) => ({ type: 'user', timestamp: at(min), message: { content: [{ type: 'tool_result', tool_use_id: id, content: 'ok' }] } })
+  assert.equal(readSession(tmp([call(0, 't1', 'Agent'), done(8, 't1'), msg('m2', 'claude-sonnet-5-5', 9)])).slept, false, '8 minutes inside one Agent call')
+  assert.equal(readSession(tmp([call(0, 't1', 'Agent'), call(0, 't2', 'Agent'), done(6, 't1'), done(12, 't2'), msg('m2', 'claude-sonnet-5-5', 13)])).slept, false, 'parallel calls')
+  assert.equal(readSession(tmp([call(0, 't1', 'Bash'), done(1, 't1'), msg('m2', 'claude-sonnet-5-5', 9)])).slept, true, 'the gap after the result still counts')
+})
