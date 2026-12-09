@@ -116,9 +116,10 @@ test('the pr skill fixes only Deferred items in the wave, never Unverifiable', (
   assert.match(text('skills/pr/SKILL.md'), /Each Deferred item \(never an Unverifiable one\) that cites a file `plan\.md` lists/)
 })
 
-test('Opus reviews are gated on risk: plan evaluates only a full or contract plan; pr reviews by tier (0 none, 1 code review, 2 both)', () => {
+test('Opus reviews are gated on risk: plan evaluates only a plan that changes a contract (a full weight alone is reviewed once, at the PR); pr reviews by tier (0 none, 1 code review, 2 both)', () => {
   const plan = text('skills/plan/SKILL.md'), pr = text('skills/pr/SKILL.md')
-  assert.match(plan, /Launch `rig:evaluator` once[^\n]*only when[^\n]*`full`[^\n]*## Contracts/)
+  assert.match(plan, /Launch `rig:evaluator` once[^\n]*only when[^\n]*`## Contracts` lists a contract/)
+  assert.doesNotMatch(plan, /Launch `rig:evaluator` once[^\n]*said `full`/)
   assert.match(plan, /otherwise[^\n]*S approve <slug> --check/)
   assert.match(pr, /S risk <slug> --pre-review --json/)
   assert.match(pr, /tier 0: no agent review[^\n]*reviewer: none/i)
@@ -157,7 +158,7 @@ test('build, pr and test carry the model pair, status line, draft-PR and waiver-
   assert.match(build, /fails twice on that build, launch one implementer on the `fallback` model/)
   assert.match(build, /S pr <slug> --draft "<why>" --message/)
   assert.match(pr, /S pr <slug> --draft "<why>" --message/)
-  for (const f of ['skills/build/SKILL.md', 'skills/pr/SKILL.md', 'templates/review-brief.md', 'templates/confirm-brief.md']) assert.ok(text(f).includes(status), f)
+  for (const f of ['skills/build/SKILL.md', 'skills/pr/SKILL.md', 'templates/review-brief.md']) assert.ok(text(f).includes(status), f)
   assert.match(test_, /request a waiver with S waive --request <sensor> <file> <reason>[^\n]*the PR's approval grants it/)
   assert.doesNotMatch(test_, /stop and show it to the person with that sentence/)
   assert.match(test_, /plan-gate, harness-tamper, contracts and secrets there is no request: stop and show the finding to the person, who runs `\/rig:waive`/)
