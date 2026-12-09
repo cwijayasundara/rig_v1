@@ -149,3 +149,19 @@ What it shows:
 ### Follow-ups the results add
 R14. Permission denials in the workflow. 10 to 25 denials per full-workflow run (sessions under `EVAL_ALLOW`, `eval/lib/cli.mjs`). Read which commands were denied (`row.sessions[].denials`) and either allow the safe ones in the template settings or stop the skills from calling them (the compound-command bans in the skills exist because of this).
 R15. Strengthen the `hard` variant before ablating sensors. Add traps that bare Sonnet 5.5 fails (the article: strengthen the eval before loosening the harness; add the failure a check was written for before testing its removal). Then run `eval/ablate.mjs` per sensor and hook.
+
+### R1 result (2026-12-09, branch `feat/r1-one-review`, commit 3552b05)
+What changed: no confirm agent after the pr fix wave (bare `→ fixed` lines are counted apart by `scripts/risk.ts` as "fixed by the builder, not re-reviewed"), and the plan evaluator runs only for a plan that changes a contract. The local-versus-CI review duplication is not changed: CI does not run in the eval, so the eval cannot measure it, and skipping the local review needs a decision on what CI may trust.
+
+`hard` variant, 3 runs per arm, compared with the full-workflow rows above. Raw rows: `eval/results/2026-12-09-r1-sonnet-rig.jsonl`, `eval/results/2026-12-09-r1-haiku-rig.jsonl`.
+
+| Arm | Runs that stalled at the start | Complete runs accepted | $ per complete run | Opus $ per complete run | Agent launches per complete run | Minutes |
+|---|---|---|---|---|---|---|
+| sonnet-rig, before | 0 of 3 | 2 of 3 | 6.51 to 7.18 (6.93) | 1.48 to 2.08 (1.82) | 17 to 19 | 57 to 62 |
+| sonnet-rig, after R1 | 1 of 3 | 1 of 2 | 5.99 to 7.68 (6.84) | 1.41 to 3.26 (2.34) | 14 to 27 | 50 to 53 |
+| haiku-rig, before | 0 of 3 (1 stalled later) | 0 of 3 | 2.83 to 3.87 (3.21) | 1.45 to 2.63 | 17 to 22 | 40 to 56 |
+| haiku-rig, after R1 | 2 of 3 | 0 of 1 | 2.89 | 1.75 | 16 | 47 |
+
+Verdict: no measured effect. Cost per complete run and Opus spend are within the noise of the runs before, and accuracy is as poor as before. The confirm pass and the plan evaluator were a small share of the spend; the cost sits in the number of sessions and agents per change (14 to 27 launches; the Sonnet main threads and their test-writer and implementer agents are about two thirds of the dollars). By this document's own rule the change does not ship on this evidence. The next lever is R3 (one context for tests and code) and the session count itself (R2, R4).
+
+A second finding: 3 of the 6 runs after R1 (and 1 of 6 before) stopped at the start. The start session asked open questions, the plan session asked again instead of writing `plan.md`, and the eval driver answers only a refusal that says "open question" (`tests/e2e/lib/flow.mjs`, pinned by `flow.test.mjs` "a refusal that is not about open questions is never answered"), so `approve` refused on "no plan.md" and the run ended. A fixed multi-step workflow fails this way; one loop does not. Whether the driver should answer in this case is a decision for the person, since it inverts a spec.
