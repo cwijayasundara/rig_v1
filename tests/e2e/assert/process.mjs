@@ -2,7 +2,8 @@
 // denials, errors, and every skill and agent the model invoked.
 import fs from 'node:fs'
 
-// A gap this long between two events of one session is the machine asleep, not the model working: no tool call or response takes minutes.
+// A gap this long between two events of one session, with no tool call running, is the machine asleep, not the model working: no response
+// takes minutes. A gap inside a tool call is the tool working (a foreground sub-agent streams nothing to its parent for many minutes).
 export const SLEEP_GAP_MS = 5 * 60_000
 // Blended USD per token (input, cache and output together), read off the 2026-10-30 `rules` run's completed sessions. Used only to price
 // a session that was killed before it printed a result; the figure is an estimate and the session is marked `estimated`.
@@ -28,12 +29,17 @@ export function readSession(file) {
   if (!fs.existsSync(file)) return s
   const partial = new Map() // message id -> {model, in, out}: a streamed message repeats its usage, the last one counts
   let prevTs = null
+  const running = new Set() // tool_use ids with no tool_result yet
   for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
     if (!line.trim()) continue
     let ev
     try { ev = JSON.parse(line) } catch { continue }
     const ts = Date.parse(ev.timestamp ?? '')
-    if (Number.isFinite(ts)) { if (prevTs !== null) s.maxGapMs = Math.max(s.maxGapMs, ts - prevTs); prevTs = ts }
+    if (Number.isFinite(ts)) { if (prevTs !== null && !running.size) s.maxGapMs = Math.max(s.maxGapMs, ts - prevTs); prevTs = ts }
+    for (const c of Array.isArray(ev.message?.content) ? ev.message.content : []) {
+      if (ev.type === 'assistant' && c.type === 'tool_use' && c.id) running.add(c.id)
+      if (ev.type === 'user' && c.type === 'tool_result') running.delete(c.tool_use_id)
+    }
     if (ev.type === 'assistant' && ev.message?.id && ev.message.usage) {
       partial.set(ev.message.id, { model: ev.message.model ?? '', ...fromUsage(ev.message.usage) })
     }
