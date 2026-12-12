@@ -17,9 +17,9 @@ type HookGroup = { matcher?: string; hooks: { type: string; command: string; tim
 
 // Plugin references rewritten for a project copy: script paths, rig:x agents and the agent's name. A command keeps /rig:x: the repo's copy is
 // .claude/commands/rig/<name>.md, which Claude Code registers as /rig:<name>, and its name comes from the path, so the name: line goes.
-const AGENTS = ['architect', 'evaluator'] // agents/*.md; removed.spec.ts pins the set
+const AGENTS = ['evaluator'] // agents/*.md; removed.spec.ts pins the set
 
-// An agent takes a hyphen (`rig-architect`).
+// An agent takes a hyphen (`rig-evaluator`).
 function forProject(text: string, kind: 'skill' | 'agent' = 'skill'): string {
   return text
     .replaceAll('"${CLAUDE_PLUGIN_ROOT}/scripts/sdlc.ts"', SDLC_HOOK) // the human skills quote the plugin path; the project path needs no quotes

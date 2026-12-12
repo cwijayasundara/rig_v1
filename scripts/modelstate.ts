@@ -9,8 +9,8 @@ type Launch = { session: string; id: string; agent: string; requested: string | 
 type ModelState = { sessions: Record<string, { model: string; source: string; at: string }>; launches: Launch[] }
 const MAX_LAUNCHES = 50
 const TAIL_BYTES = 256 * 1024
-// A launched agent's role by name (`rig:architect`, `rig-evaluator`) and the model its role runs on.
-const ROLES: [RegExp, 'evaluate' | 'design'][] = [[/(?:^|[:-])evaluator$/, 'evaluate'], [/(?:^|[:-])architect$/, 'design']]
+// A launched agent's role by name (`rig:evaluator`, `rig-evaluator`) and the model its role runs on.
+const ROLES: [RegExp, 'evaluate'][] = [[/(?:^|[:-])evaluator$/, 'evaluate']]
 
 export function readModelState(file: string): ModelState {
   try {
@@ -111,7 +111,7 @@ export function modelRoleFindings(r: Registry, main: string | null, launches: La
     const role = ROLES.find(([re]) => re.test(l.agent))?.[1]
     const got = l.resolved ?? l.requested
     if (role && got && fam(got) !== fam(r.models[role])) {
-      out.push({ sensor: 'model-role', severity: 'warn', message: `${l.agent} ran on ${got}, but ${role === 'design' ? 'design' : 'evaluation'} runs on ${r.models[role]}`, fix: `launch ${l.agent} without a model override; its frontmatter pins ${r.models[role]}` })
+      out.push({ sensor: 'model-role', severity: 'warn', message: `${l.agent} ran on ${got}, but evaluation runs on ${r.models[role]}`, fix: `launch ${l.agent} without a model override; its frontmatter pins ${r.models[role]}` })
     }
   }
   return out

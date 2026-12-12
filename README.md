@@ -371,7 +371,7 @@ The harness lives in each repo it runs on, so a repo never depends on the plugin
 
 Why the copy is under `.claude/commands/rig/`: Claude Code names a project skill by its folder, so a copy in `.claude/skills/rig-chart/` could only be typed with a hyphen, whatever its `name:` line said. A command file in a `rig/` folder is named `rig:chart`, the same as the plugin's (checked on Claude Code 2.1.330, along with the Skill tool, `allowed-tools`, `model` and `disable-model-invocation`). Repos set up before this change kept their commands in `.claude/skills/rig-*/`; re-running `node <plugin>/scripts/sdlc.ts vendor --standalone` moves them, keeps any file you edited, and rewrites the hyphen spelling in the CLAUDE.md routing line and the README block.
 
-When the plugin is loaded in a repo that also has its own copy, each command is still listed once and the repo's copy is the one that runs; its hooks run too, and the plugin's step aside. Only the two agents are listed under two names (`rig:architect` from the plugin, `rig-architect` from the repo), and rig says so once per session. To keep one copy, start `claude` without `--plugin-dir`, or run `node <plugin>/scripts/sdlc.ts init --plugin` to remove the repo's copy of the commands and agents (a file you edited is kept and named).
+When the plugin is loaded in a repo that also has its own copy, each command is still listed once and the repo's copy is the one that runs; its hooks run too, and the plugin's step aside. Only the agent is listed under two names (`rig:evaluator` from the plugin, `rig-evaluator` from the repo), and rig says so once per session. To keep one copy, start `claude` without `--plugin-dir`, or run `node <plugin>/scripts/sdlc.ts init --plugin` to remove the repo's copy of the commands and agents (a file you edited is kept and named).
 
 ## User guide
 
@@ -485,7 +485,7 @@ Long builds belong in a Claude Code cloud session (claude.ai/code or `claude --c
 | Part | Role |
 |---|---|
 | `skills/` (17) | The stages, run by the main thread (Sonnet). Only `/rig:init` and `/rig:learn` pin a model (Sonnet), because a model switch re-reads the whole conversation uncached. |
-| `agents/architect.md` | Sonnet. Charts a sprint; never edits source code. |
+| `templates/architect-guide.md` | What the chart session follows when it writes a sprint's intents, architecture and ADRs itself (no architect agent since 2026-12-12). |
 | `agents/evaluator.md` | Opus. Reviews each sprint chart in `/rig:chart`; a change's diff goes to the clean-context reviewer in `/rig:pr`. |
 | `hooks/hooks.json` | Session start, prompt submit, post-edit and Stop guardrails, plus model recording. None runs on Bash, and all of them hold in `-p`. |
 | `scripts/*.ts` | Zero-dependency Node with no build step. The main files: `sdlc` (the CLI), `core` (paths, change state, approvals), `model` (the pure diff, config and glob model), `registry` (sensors.json and policy), `sensors` (the pure sensors), `check` (one entry point for Stop, git hooks and CI), `hooks`, `verify`, `pr`, `chart` / `chartcheck`, `wiki` / `wikicite`, `learn*`, `vendor`, `githooks`. |

@@ -16,8 +16,9 @@ test('defaults: generators run on sonnet, the evaluator on opus', () => {
   assert.deepEqual(defaultRegistry().models, { build: 'sonnet', evaluate: 'opus', design: 'sonnet', light: { build: 'haiku', evaluate: 'sonnet' }, full: { build: 'sonnet', evaluate: 'opus' } })
 })
 
-test('architect frontmatter is sonnet and evaluator is opus', () => {
-  assert.equal(frontModel('agents/architect.md'), 'sonnet')
+// P5 2026-12-12: no architect agent; the chart session writes on the build model.
+test('evaluator is opus and no architect agent exists', () => {
+  assert.ok(!fs.existsSync(path.join(ROOT, 'agents/architect.md')))
   assert.equal(frontModel('agents/evaluator.md'), 'opus')
 })
 

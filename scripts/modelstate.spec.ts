@@ -82,13 +82,12 @@ test('model-role warns when the main thread is off the build model or the evalua
   assert.match(f[0]?.message ?? '', /rig:evaluator ran on claude-sonnet-5-5/)
 })
 
-test('model-role warns when the architect ran off the design model', () => {
+// P5 2026-12-12: the architect is no longer an agent; a launch under that name is not a role, so no warning.
+test('model-role ignores an agent that is not the evaluator', () => {
   const r = defaultRegistry()
   const run = (resolved: string) => modelRoleFindings(r, 'claude-sonnet-5-5', [{ session: 's1', id: 'a', agent: 'rig:architect', requested: null, resolved, at: 'now' }])
   assert.deepEqual(run('claude-sonnet-5-5'), [])
-  const f = run('claude-opus-5-5')
-  assert.equal(f.length, 1)
-  assert.match(f[0]?.message ?? '', /rig:architect ran on claude-opus-5-5.*design runs on sonnet/)
+  assert.deepEqual(run('claude-opus-5-5'), [])
 })
 
 import { spawn } from 'node:child_process'

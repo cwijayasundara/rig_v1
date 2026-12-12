@@ -8,13 +8,12 @@ allowed-tools: Bash(node --disable-warning=ExperimentalWarning ${CLAUDE_PLUGIN_R
 
 `S` means `node --disable-warning=ExperimentalWarning ${CLAUDE_PLUGIN_ROOT}/scripts/sdlc.ts`. Quote what it prints.
 
-1. **init.** `S wiki init` asks Sonnet to propose `.rig/wiki.json` (pages, purposes, the paths each page is built from) and stops. A person edits it: at most 30 pages, unique titles.
-2. **build.** `S wiki build --max-usd <N>` prints an estimate first and writes `.rig/wiki/<page>.md`, `index.md` and `state.json`. Every body line is one sentence ending in a citation such as `[src/a.ts#f]`; a script validates this and a clean-context reviewer drops claims the cited code does not support. Add `--page <title>` to build one page.
-3. **status.** `S wiki status` lists pages whose cited code changed, was removed or is declared twice. It writes nothing and always exits 0: stale is a warning.
-4. **refresh.** `S wiki refresh --max-usd <N>` rebuilds only the stale pages, with what changed in the brief. Run it on request; every shipped change is synced by `S pr` itself.
-5. **sync.** `S wiki sync --max-usd <N>` is what `S pr` runs before it commits: no `wiki.json` yet means plan and build (no edit step), otherwise refresh. A file no page covers joins a `wiki.json` that sync wrote; in a person's it is a warning. Warn-only.
-6. **verify.** `S wiki verify` re-checks every page (citations, then the reviewer); `--no-review` runs the free script checks only.
+- **init.** `S wiki init` asks Sonnet to propose `.rig/wiki.json` (pages, purposes, the paths each page is built from) and stops; a person edits it (at most 30 pages, unique titles).
+- **build.** `S wiki build --max-usd <N>` prints an estimate, then writes `.rig/wiki/<page>.md`, `index.md` and `state.json`. Every body line is one sentence ending in a citation such as `[src/a.ts#f]`; a script validates this and a clean-context reviewer drops claims the cited code does not support. `--page <title>` builds one page.
+- **status.** `S wiki status` lists pages whose cited code changed, was removed or is declared twice. It writes nothing and exits 0: stale is a warning.
+- **refresh.** `S wiki refresh --max-usd <N>` rebuilds only the stale pages. Every shipped change is synced by `S pr` itself (`S wiki sync`: no `wiki.json` yet means plan and build, otherwise refresh; warn-only).
+- **verify.** `S wiki verify` re-checks every page (citations, then the reviewer); `--no-review` runs the free script checks only.
 
-Never edit a generated page by hand. A wrong or noisy page is a generator problem: fix the cause in the rig repo (this skill, `wikigen.ts`), add a spec that fails without the fix, then rebuild the page.
+Never edit a generated page by hand: a wrong page is a generator problem. Fix the cause in the rig repo (this skill, `wikigen.ts`), add a spec that fails without the fix, then rebuild the page.
 
 End with the page count, any page not written and why, the cost, and `Next:` the command the person should run.

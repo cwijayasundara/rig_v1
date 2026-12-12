@@ -112,7 +112,7 @@ test('the evaluator has change plan and test plan modes, and the skills name the
 test('CI reviews run on opus, and a re-chart keeps the generated sections', () => {
   assert.doesNotMatch(text('templates/rig-check.yml'), /--model sonnet/)
   assert.match(text('skills/chart/SKILL.md'), /Added during the change[^\n]*carried\/[^\n]*verbatim/)
-  assert.match(text('agents/architect.md'), /Added during the change[^\n]*carried\/[^\n]*verbatim/)
+  assert.match(text('templates/architect-guide.md'), /Added during the change[^\n]*carried\/[^\n]*verbatim/)
 })
 
 test('the pr skill fixes only Deferred items in the wave, never Unverifiable', () => {

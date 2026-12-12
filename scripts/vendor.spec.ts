@@ -33,7 +33,7 @@ test('vendor --standalone writes project commands (.claude/commands/rig), agents
   assert.ok(skills.some(f => f.endsWith('rig/start.md')) && skills.length === 16, `${skills.length} skills`)
   for (const s of ['start', 'plan', 'approve', 'waive', 'autonomy', 'chart', 'testplan']) assert.ok(skills.some(f => f.endsWith(`rig/${s}.md`)), `/rig:${s} is vendored`)
   assert.ok(!fs.existsSync(path.join(repo, '.claude/commands/rig/upgrade.md')), 'the upgrade skill runs only from the plugin, so it is not vendored')
-  assert.deepEqual(agents.map(f => path.basename(f)), ['rig-architect.md', 'rig-evaluator.md'], 'the architect and the evaluator are the agents')
+  assert.deepEqual(agents.map(f => path.basename(f)), ['rig-evaluator.md'], 'the evaluator is the one agent')
   for (const f of [...skills, ...agents]) {
     const text = fs.readFileSync(f, 'utf8')
     assert.doesNotMatch(text, /CLAUDE_PLUGIN_ROOT|<plugin>\/scripts|(?<![/\w])rig:(?:architect|evaluator|implementer|researcher|reviewer|scout)\b/, path.relative(repo, f))

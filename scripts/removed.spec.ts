@@ -124,7 +124,7 @@ test('every next step the lifecycle names is a skill that exists', () => {
 
 test('4b: seven workflow skills, the chart and testplan skills and the three human gates, and two agents', () => {
   assert.deepEqual(fs.readdirSync(path.join(ROOT, 'skills')).sort(), SKILLS)
-  assert.deepEqual(fs.readdirSync(path.join(ROOT, 'agents')), ['architect.md', 'evaluator.md'])
+  assert.deepEqual(fs.readdirSync(path.join(ROOT, 'agents')), ['evaluator.md'])
   gone('templates/design-format.md')
   // `tier` is the old task-tier vocabulary; pr names the risk tier (`S risk`), which decides which reviews run.
   for (const s of ['start', 'plan', 'build', 'test', 'pr']) assert.doesNotMatch(read(`skills/${s}/SKILL.md`), new RegExp(`${s === 'pr' ? 'task tier|tier [SML]\\b|' : 'tier|'}ratchet|slice|next --json|rig:(scout|implementer|reviewer|architect)`, 'i'), s)
@@ -200,9 +200,11 @@ test('docs: README and DESIGN do not cite scripts/context.ts', () => {
   for (const f of ['README.md', 'DESIGN.md']) assert.doesNotMatch(read(f), /scripts\/context\.ts/, f)
 })
 
-test('docs: the architect is Sonnet in the README, as in its frontmatter', () => {
-  assert.match(read('agents/architect.md'), /^model: sonnet$/m)
-  assert.doesNotMatch(read('README.md'), /architect[^\n]{0,20}\(?Opus|`architect` agent \(Opus\)|architect\.md` \| Opus/)
+// P5 2026-12-12: the architect agent is gone (the chart session writes the chart); the README never calls the remaining agent anything but Opus.
+test('docs: the evaluator is Opus in the README, as in its frontmatter, and there is no architect agent', () => {
+  assert.match(read('agents/evaluator.md'), /^model: opus$/m)
+  assert.ok(!fs.existsSync(path.join(ROOT, 'agents/architect.md')))
+  assert.doesNotMatch(read('README.md'), /evaluator[^\n]{0,20}\(?Sonnet|`evaluator` agent \(Sonnet\)|evaluator\.md` \| Sonnet/)
 })
 
 test('docs: README lists every sdlc.ts command in its script line', () => {

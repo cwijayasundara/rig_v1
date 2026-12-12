@@ -49,13 +49,16 @@ The Stop gate still lists the blocks a fix did not clear (specific failures fed 
 Done: read-only Bash allow rules in both settings templates and the eval allow-list; the one-command-per-call rule removed from the session context, 7 skills, the evaluator, the QA format and the eval prompts; only the write rule stays, with its reason (the per-edit checks see only Edit and Write).
 Allow the safe compound and read-only forms in the eval allow-list (`eval/lib/cli.mjs`) and the template settings, or show why each stays denied; then delete the "own Bash call" rule from the SessionStart context (`scripts/hooks.ts` `hookSessionStart`) and the skills. Decided by: denials per run and $ per accepted run on `hard`.
 
-### P5. Skill text as goal, reasons and done (R4)
+### P5. Skill text as goal, reasons and done (R4) - first pass done on feat/unhobble-r3
+First pass (rules in `2026-12-12-skill-rewrite-rules.md`): skills, agents and format files 134 KB -> 121 KB. The 40% target was not reached: about 600 spec assertions pin skill wording, and the pass kept every pinned rule. Next: sort those assertions into boundary pins (keep) and prose pins (rewrite to check behaviour), then cut again.
 Skills and agents are 135 KB (chart 23 KB, init 16 KB, pr 12 KB); absolute words remain (chart 67 "never / only / do not", pr 37); `pr` step 4 is one 2,000-character paragraph. Keep only order that matters and boundaries with their reason; delete rules a check enforces. Target under 40% of today's size. Decided by: `npm run e2e` and `eval:chart`.
 
-### P6. Stop calling brainstorming and then overriding it
+### P6. Stop calling brainstorming and then overriding it - done on feat/unhobble-r3
+start and chart call `superpowers:brainstorming` only with `--ask`.
 Chart step 2 and start step 2 call `superpowers:brainstorming` and then forbid its conversation, sections and spec review. Write the design from a short goal-and-done brief; call brainstorming only with `--ask`. Decided by: `eval:chart`.
 
-### P7. Fold the chart specialists into the main loop (R2, R9)
+### P7. Fold the chart specialists into the main loop (R2, R9) - done on feat/unhobble-r3
+The chart session writes intents, architecture, ADRs and the test plan itself (`templates/architect-guide.md`); `agents/architect.md`, the fixer and the QA agent are gone; `rig:evaluator` stays as the one review on its own model.
 Architect, QA agent, fixer and re-architect become the main thread, with the format files loaded as skills; one final evaluator on a different model stays. Drop "Minimize turns and tool calls" from `agents/architect.md`. Decided by: `eval:chart`.
 
 ### P8. Show the real limits (R6) - launch budget done on feat/unhobble-r3

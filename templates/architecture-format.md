@@ -5,7 +5,7 @@ design: <path or none>
 ---
 # Architecture
 
-<!-- Living document, at most 250 lines, one for the whole product. The architect updates it for each sprint's PRD and records in Sprint history what that sprint added; per-sprint detail lives in .rig/product/sprints/sprint-N/. Name the real language, framework and libraries from the PRD; never write "a web framework". -->
+<!-- Living document, at most 250 lines, one for the whole product. The chart session updates it for each sprint's PRD and records in Sprint history what that sprint added; per-sprint detail lives in .rig/product/sprints/sprint-N/. Name the real language, framework and libraries from the PRD; never write "a web framework". -->
 
 ## Context
 
