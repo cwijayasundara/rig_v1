@@ -51,7 +51,7 @@ export function cmdDream(args: Args): void {
   const prompt = buildDreamPrompt(signals, days)
   if (args.opt.dry) return out(`dream (dry): ${signals.length} source(s), ${signals.reduce((n, s) => n + s.lines.length, 0)} finding(s)\n${prompt}`)
   const model = optString(args, 'model') ?? 'sonnet'
-  const r = spawnSync('claude', ['-p', '--model', model, '--max-turns', '15', '--allowedTools', 'Read,Grep,Glob,Edit,Write', prompt], { cwd: ROOT, encoding: 'utf8' })
+  const r = spawnSync('claude', ['-p', '--model', model, '--effort', 'medium', '--max-turns', '15', '--allowedTools', 'Read,Grep,Glob,Edit,Write', prompt], { cwd: ROOT, encoding: 'utf8' })
   if (r.status !== 0) fail(`dream: claude failed (exit ${r.status ?? 1}): ${(r.stderr || r.stdout || '').trim().slice(0, 300)}`)
   const changed = (git(['status', '--porcelain', '--', '.rig/guides', '.rig/rules.json', 'CLAUDE.md']) ?? '').trim()
   if (!changed) return out('dream: no harness changes proposed')

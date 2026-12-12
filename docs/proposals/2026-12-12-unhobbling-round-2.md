@@ -45,7 +45,8 @@ Built on `feat/p1-one-loop`, not merged until the eval decides: `skills/build` s
 ### P3. No reasoning scaffold (R8) - done here
 The Stop gate still lists the blocks a fix did not clear (specific failures fed back), but no longer asks for "the premise in one sentence" (`scripts/hooks.ts`, `stillFailing`). The same rule is gone from `skills/build`, `skills/test` and `skills/pr`; a waiver request's reason now says why the check still fails.
 
-### P4. Let the permission layer, not prose, bound the shell (R14)
+### P4. Let the permission layer, not prose, bound the shell (R14) - done on feat/unhobble-r3
+Done: read-only Bash allow rules in both settings templates and the eval allow-list; the one-command-per-call rule removed from the session context, 7 skills, the evaluator, the QA format and the eval prompts; only the write rule stays, with its reason (the per-edit checks see only Edit and Write).
 Allow the safe compound and read-only forms in the eval allow-list (`eval/lib/cli.mjs`) and the template settings, or show why each stays denied; then delete the "own Bash call" rule from the SessionStart context (`scripts/hooks.ts` `hookSessionStart`) and the skills. Decided by: denials per run and $ per accepted run on `hard`.
 
 ### P5. Skill text as goal, reasons and done (R4)
@@ -57,10 +58,12 @@ Chart step 2 and start step 2 call `superpowers:brainstorming` and then forbid i
 ### P7. Fold the chart specialists into the main loop (R2, R9)
 Architect, QA agent, fixer and re-architect become the main thread, with the format files loaded as skills; one final evaluator on a different model stays. Drop "Minimize turns and tool calls" from `agents/architect.md`. Decided by: `eval:chart`.
 
-### P8. Show the real limits (R6)
+### P8. Show the real limits (R6) - launch budget done on feat/unhobble-r3
+Done: the session context shows `Agent launches: N of 5`. Left: elapsed time in unattended briefs, maxTurns sized from measured use.
 Show `LAUNCH_BUDGET` (`scripts/agents.ts`) and launches used in the session-start context and `S status`, re-sized after P1. Put elapsed time and the time budget in unattended briefs (autonomy and queue, `loops-live`, dream). Size `maxTurns` from measured use.
 
-### P9. Cleanups
+### P9. Cleanups - mostly done on feat/unhobble-r3
+Done: `S problem "<what>"` (R11; shown at the next session start), `--effort medium` for dream and `--effort high` for both CI reviews (R7). Left: SessionStart on resume (no duplication measured), the local-or-CI review decision (the person's).
 Explicit effort for the CI reviews and `scripts/dream.ts` (R7); `S report` for unattended runs (R11); SessionStart on `resume` only if duplication shows (R12); choose the local review or CI `ai-review` (needs the person's decision on what CI may trust).
 
 ## Keep

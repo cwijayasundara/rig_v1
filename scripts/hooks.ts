@@ -8,13 +8,14 @@ import {
   ROOT, SDLC, MODEL_STATE, SENSORS_JSON, SENSORS_PATH, BUDGET_MS, IS_VENDORED, skillRef, now, exists, read, out, fail, frontmatter,
   managedSettings, scanSecrets, UNRESOLVED, readUnresolved, relPosix, sha, readGate, updateGate, writeAtomic, type Args, type HookInput, type GateSummary,
 } from './core.ts'
-import { admitLaunch, recordDone, EXEMPT } from './agents.ts'
+import { admitLaunch, recordDone, EXEMPT, launchesUsed, LAUNCH_BUDGET } from './agents.ts'
 import { activeSlug, status, nextStep, changeType } from './lifecycle.ts'
 import { snapshot, writeBaseline, readBaseline, turnDiff, showAt, diffHash } from './diffs.ts'
 import { isProtected } from './sensors.ts'
 import { loadConfig, runChecks, editFindings, declaresRegistry } from './check.ts'
 import { formatFindings, isSource, isTest, matchesAny, warnRow, type Finding } from './model.ts'
 import { sessionNote } from './githooks.ts'
+import { recentProblems } from './report.ts'
 import { treeStamp } from './stamp.ts'
 import { rigOff, trunkRef, offLine } from './off.ts'
 import { recordHuman, questionsAsked } from './humanload.ts'
@@ -148,8 +149,9 @@ function hookSessionStart(input: HookInput): void {
     ROUTING_LINE,
     `rig policy: ${mode} checks for ${model ?? 'an unknown model'} (build on ${registry.models.build}, evaluate on ${registry.models.evaluate}).`,
     declaresRegistry() ? syncFindings(registry, [], 'warn').slice(0, 5).map(f => `rig sync: ${f.message}`).join('\n') : '',
-    active && st ? `Active change: ${active} (${changeType(active)}, ${st}). Next: ${nextStep(active, st)}` : q && 'slug' in q ? `Queue: start ${q.slug} now with ${skillRef('start')} ${q.path} (rung ${readAutonomy().rung})` : 'No active change.',
-    'Rules: plans hold interfaces and acceptance tests, never code; only the person writes .rig/changes/<slug>/approval.json; run subagents in the foreground and never end a turn while one is running; never sleep-poll; read files with Read, Grep and Glob and change them with Edit or Write; run each command as its own Bash call (no `cd`, pipes, redirects, `&&`, `;` or heredocs): unattended runs deny compound commands; at ~150k context run /compact.',
+    active && st ? `Active change: ${active} (${changeType(active)}, ${st}). Next: ${nextStep(active, st)}\nAgent launches: ${launchesUsed(active)} of ${LAUNCH_BUDGET} for this change (the security review is not counted); past the limit a launch is refused and the change ships as a draft PR.` : q && 'slug' in q ? `Queue: start ${q.slug} now with ${skillRef('start')} ${q.path} (rung ${readAutonomy().rung})` : 'No active change.',
+    'Rules: plans hold interfaces and acceptance tests, never code; only the person writes .rig/changes/<slug>/approval.json; run subagents in the foreground and never end a turn while one is running; never sleep-poll; change files with Edit or Write, not a shell redirect or heredoc: the per-edit checks run only on those; when the environment is broken (a tool missing, a credential failing, a check that cannot start), record it with `node --disable-warning=ExperimentalWarning .rig/bin/sdlc.ts problem "<what>"` instead of working around it; at ~150k context run /compact.',
+    ...recentProblems().map(p => `rig problem reported ${p.at.slice(0, 10)}: ${p.what}`),
     sessionNote(),
     guides.length ? `Guides (injected when you first touch matching files): ${guides.join(', ')}` : '',
   ].filter(Boolean)

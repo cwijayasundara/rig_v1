@@ -8,8 +8,7 @@ allowed-tools: Bash(node --disable-warning=ExperimentalWarning ${CLAUDE_PLUGIN_R
 
 `/rig:chart <N>` runs this as its step 4; use it alone to redo the plan after the PRD or an intent changed.
 
-`S` means `node --disable-warning=ExperimentalWarning ${CLAUDE_PLUGIN_ROOT}/scripts/sdlc.ts`. Run each command as its own Bash call.
-
+`S` means `node --disable-warning=ExperimentalWarning ${CLAUDE_PLUGIN_ROOT}/scripts/sdlc.ts`.
 1. **Which sprint.** `N` is `$ARGUMENTS`. Run `S chart check <N>`. It needs the PRD and the intents from `/rig:chart <N>`; without them, stop and say so.
 2. **QA.** Launch one `general-purpose` agent in the foreground with model `sonnet` and a brief of at most 40 lines:
    - read the PRD, every `.rig/product/sprints/sprint-<N>/intents/*.md`, `.rig/product/architecture.md`, the sprint's design doc, the `<date>-sprint-<N>-design.md` in the directory of the `design:` path in `.rig/product/architecture.md` (`design:` names only the newest sprint's doc; `none`, an unset line or a `<...>` placeholder means there is none) and `${CLAUDE_PLUGIN_ROOT}/templates/testplan-format.md`;

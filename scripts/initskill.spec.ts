@@ -56,8 +56,10 @@ test('init skill: allowed-tools grants the scaffold commands init itself instruc
   for (const t of ['Bash(git *)', 'Bash(npm *)', 'Bash(node *)', 'Bash(make *)']) assert.ok(!tools.includes(t), `allowed-tools grants ${t}, which runs any code unprompted: ${tools}`)
 })
 
-test('init skill: one command per Bash call, so unattended runs are not denied on compound commands', () => {
-  assert.match(skill, /its own Bash call \(no `cd`, pipes, redirects, `&&`/)
+// P4 (2026-12-12): the permission layer, not prose, bounds the shell; only the write rule stays, with its reason.
+test('init skill: writes go through Write with the reason, and no one-command-per-call rule', () => {
+  assert.match(skill, /Write files with Write \(never a redirect, `printf` or heredoc\): the per-edit checks see only Write and Edit/)
+  assert.doesNotMatch(skill, /own Bash call|compound commands are denied/)
 })
 
 test('init skill: the greenfield lint script never writes helper files under .rig/', () => {
@@ -110,7 +112,7 @@ test('init skill: installs the full copy by default (skills, agents, hooks and f
 test('init skill: the 2026-10-25 shop_app --quick run gaps are closed in the text', () => {
   // The model wrote README.md with `{ printf; cat; } > README.md`, declared cart.cli:main with no cli.py, put PRD rules under
   // Conventions, ran wiki init on greenfield, left the --quick commit on master and was told to chart a sprint-0.md that did not exist.
-  assert.match(skill, /write them with Write \(never a redirect, `printf` or heredoc\)/)
+  assert.match(skill, /files with Write \(never a redirect, `printf` or heredoc\)/)
   assert.match(skill, /Every entry point the manifest declares[^\n]*exists and the smoke test runs it/)
   assert.match(skill, /Conventions and Gotchas describe only files that exist on disk after the scaffold and the rules that code already follows/)
   const greenfield = skill.slice(skill.indexOf('## Greenfield'), skill.indexOf('## Both'))

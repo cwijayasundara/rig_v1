@@ -3,7 +3,7 @@
 // (CI outcomes, review time, findings fixed without a person) is listed as unavailable instead of being guessed.
 import fs from 'node:fs'
 import path from 'node:path'
-import { ROOT, SENSORS_JSON, read, ageDays, out, readJson, readJsonl, gitIn, type Args } from './core.ts'
+import { ROOT, SDLC, SENSORS_JSON, read, ageDays, out, fail, readJson, readJsonl, gitIn, type Args } from './core.ts'
 import { mineCandidates, shippedChanges } from './learnmine.ts'
 import type { RunRow } from './runs.ts'
 import { changeHistory } from './reverts.ts'
@@ -181,3 +181,17 @@ export function cmdReport(args: Args): void {
   }
   out(args.opt.json ? JSON.stringify(r) : reportText(r))
 }
+
+// `sdlc problem "<what is broken>"` (R11 of the 2026-12-09 unhobbling design): an unattended run's way to say the environment is
+// broken (a missing tool, a failing credential, a check that cannot start) instead of looping on it or working around it. It keeps
+// the agent's sentence only, never a file's contents, and the next session start shows it to whoever is there.
+export const PROBLEMS = path.join(SDLC, 'problems.jsonl')
+export type Problem = { at: string; what: string }
+export function cmdProblem(args: Args): void {
+  const what = args.pos.join(' ').replace(/\s+/g, ' ').trim()
+  if (!what) fail('usage: problem "<what is broken in the environment>"')
+  fs.appendFileSync(PROBLEMS, JSON.stringify({ at: new Date().toISOString(), what: what.slice(0, 300) }) + '\n')
+  out('recorded in .rig/problems.jsonl; the next session start shows it. Carry on with the work that does not need what is broken, or stop and say what is blocked.')
+}
+// The problems of the last `days` days, newest first, at most `max`.
+export const recentProblems = (days = 7, max = 3): Problem[] => readJsonl<Problem>(PROBLEMS).filter(p => ageDays(p.at) <= days).reverse().slice(0, max)

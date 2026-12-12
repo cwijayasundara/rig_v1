@@ -5,6 +5,8 @@ import path from 'node:path'
 import { CHANGES, readJsonl, withLock } from './core.ts'
 
 export const LAUNCH_BUDGET = 5
+// Counted launches so far; the session context shows it against the budget, so the limit is known before a refusal (R6).
+export const launchesUsed = (slug: string): number => readJsonl<Rec>(file(slug)).filter(r => r.kind === 'launch' && r.counted !== false).length
 export type AgentRow = { id: string; agent: string; model: string | null; at: string; status: 'DONE' | 'DONE_WITH_CONCERNS' | 'BLOCKED' | null; note: string; tokens: number | null; toolUses: number | null; ms: number | null }
 type Rec = { kind: 'launch'; id: string; agent: string; model: string | null; at: string; counted?: false } | { kind: 'done'; id: string; status: AgentRow['status']; note: string; tokens: number | null; toolUses: number | null; ms: number | null }
 const file = (slug: string, root?: string): string => path.join(root ?? '', root ? '.rig/changes' : CHANGES, slug, 'evidence', 'agents.jsonl')
@@ -47,6 +49,6 @@ export function agentRows(slug: string, root?: string): AgentRow[] {
 }
 
 function budgetRefusal(slug: string): string | null {
-  if (readJsonl<Rec>(file(slug)).filter(r => r.kind === 'launch' && r.counted !== false).length < LAUNCH_BUDGET) return null
+  if (launchesUsed(slug) < LAUNCH_BUDGET) return null
   return `launch budget: ${slug} has had ${LAUNCH_BUDGET} agent launches (the limit per change). Do not retry: open a draft PR with \`S pr ${slug} --draft --message "<type(scope): summary>"\` and say in it what is left`
 }

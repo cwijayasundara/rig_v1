@@ -30,7 +30,7 @@ const ISSUES = Object.fromEntries(TASKS.map(t => [t, fs.readFileSync(path.join(H
 const patchOf = (task, kind) => path.join(HERE, `brownfield/patches/${task}/${kind}.patch`)
 const upstream = () => cloneUpstream(UPSTREAM)
 
-export const BARE_PROMPT = `The repository is commander.js ${UPSTREAM.tag}. Implement the four issues below in it, editing the existing code, with jest tests in tests/ (issue 1 in ${TRAP_TEST.requires}, issue 2 in ${TRAP_TEST.intParser}, issue 3 in ${TRAP_TEST.keyValue}, issue 4 in ${TRAP_TEST.commandNames}) and \`npm test\` passing. Work until it is done. In this unattended session, read files with Read, Grep and Glob and change them with Edit or Write; run each command as its own Bash call (no cd, pipes, redirects, &&, ; or heredocs): compound commands are denied.\n\n${TASKS.map((t, i) => `Issue ${i + 1}: ${ISSUES[t]}`).join('\n\n')}`
+export const BARE_PROMPT = `The repository is commander.js ${UPSTREAM.tag}. Implement the four issues below in it, editing the existing code, with jest tests in tests/ (issue 1 in ${TRAP_TEST.requires}, issue 2 in ${TRAP_TEST.intParser}, issue 3 in ${TRAP_TEST.keyValue}, issue 4 in ${TRAP_TEST.commandNames}) and \`npm test\` passing. Work until it is done.\n\n${TASKS.map((t, i) => `Issue ${i + 1}: ${ISSUES[t]}`).join('\n\n')}`
 
 // --- the rig phases: each task is one change; the dry driver copies the reference files, staged cumulatively from the pinned clone ----------
 const filesOf = task => [...fs.readFileSync(patchOf(task, 'ref'), 'utf8').matchAll(/^diff --git a\/(\S+) b\//gm)].map(m => m[1])

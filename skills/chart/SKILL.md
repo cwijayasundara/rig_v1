@@ -6,8 +6,7 @@ allowed-tools: Bash(node --disable-warning=ExperimentalWarning ${CLAUDE_PLUGIN_R
 ---
 # Chart a sprint
 
-`S` means `node --disable-warning=ExperimentalWarning ${CLAUDE_PLUGIN_ROOT}/scripts/sdlc.ts`. Run each command as its own Bash call.
-
+`S` means `node --disable-warning=ExperimentalWarning ${CLAUDE_PLUGIN_ROOT}/scripts/sdlc.ts`.
 **No questions unless `--ask`.** `/rig:approve chart-<N>` is the person's one review. Without `--ask`, never call `AskUserQuestion` or `superpowers:brainstorming`: answer every question below as "you decide" (your recommendation, `(proposed at chart)`), let the PRD's `sprint:` beat a number given, commit init's output as the base, and stop only when no PRD is found.
 
 1. **Which sprint, which PRD.** The person's PRD is accepted in any format and from any path; never reject it or ask for a rewrite. `$ARGUMENTS` may be `<N>`, `<N> <path>`, `<path>` (drop a `@`), `sprint <N>: <path>` or `.rig/product/sprints/sprint-<N>/prd.md`, any followed by `--convert-only` or `--ask` (flags, not part of the path). With no PRD in `$ARGUMENTS` (empty, or only `--convert-only`), run `S chart next --json`: one candidate is the sprint and PRD to chart; several are one `AskUserQuestion` (recommend the lowest); none means ask for the PRD's path. Otherwise `N` is the number given, else the `sprint:` in the file, else the next number after the highest sprint in `.rig/product/`. If there is no PRD at `.rig/product/sprints/sprint-<N>/prd.md` and no path was given, use `docs/prd/sprint-<N>/prd.md` when it exists, else `docs/prd/sprint-<N>.md`; otherwise stop and ask for the PRD's path. If `.rig/sensors.json` is missing, stop: initialise a greenfield repo first (stack and goal from the PRD).

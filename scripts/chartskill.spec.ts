@@ -17,9 +17,13 @@ test('chart skill: the draft is converted only when a path is given, and a missi
   assert.match(skill, /no path[^\n]*stop/i)
 })
 
-test('the QA format and the evaluator carry the one-plain-command rule (14 denied compound commands in one chart, rig_v1_test 2026-11-23)', () => {
-  assert.match(fs.readFileSync(path.resolve(import.meta.dirname, '../templates/testplan-format.md'), 'utf8'), /one plain command per Bash call\. No cd, pipe, &&, loop, heredoc or script/)
-  assert.match(fs.readFileSync(path.resolve(import.meta.dirname, '../agents/evaluator.md'), 'utf8'), /one plain command per call: no `cd`, pipe, `&&`, loop or heredoc/)
+// The 2026-11-23 denials (14 compound commands in one chart) are now met by the template's read-only allow rules (P4, 2026-12-12), not prose.
+test('the QA format and the evaluator set no one-plain-command rule; the template allows the read-only forms they use', () => {
+  assert.doesNotMatch(fs.readFileSync(path.resolve(import.meta.dirname, '../templates/testplan-format.md'), 'utf8'), /plain command/)
+  assert.doesNotMatch(fs.readFileSync(path.resolve(import.meta.dirname, '../agents/evaluator.md'), 'utf8'), /plain command/)
+  const allow: string[] = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../templates/settings.json'), 'utf8')).permissions.allow
+  for (const r of ['Bash(git diff *)', 'Bash(git log *)', 'Bash(cat *)', 'Bash(rg *)']) assert.ok(allow.includes(r), r)
+  for (const r of ['Bash(node *)', 'Bash(npm *)', 'Bash(git *)', 'Bash(rm *)']) assert.ok(!allow.includes(r), `${r} runs arbitrary code or writes`)
 })
 
 test('chart skill: a reopened finding gets one more fix and confirm, so a clean PRD does not end at a waiver (rig_v1_test 2026-11-23: 2 of 9 reopened)', () => {

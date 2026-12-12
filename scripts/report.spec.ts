@@ -132,3 +132,14 @@ test('report: agent cost sums the shipped changes\' agents.jsonl', () => {
   assert.deepEqual(r.agents, { launches: 2, tokens: 1200, minutes: 2, changes: 1 })
   assert.match(reportText(r), /agent cost +2 launches, 1200 tokens, 2 min over 1 change\(s\)/)
 })
+
+// R11 (2026-12-09 unhobbling design): an unattended run can say the environment is broken; the next session start shows it.
+test('problem records one line, refuses an empty one, and the next session start shows it', () => {
+  const r = sdlc(repo, ['problem', 'npm', 'test', 'cannot', 'start:', 'node_modules', 'missing'])
+  assert.equal(r.code, 0, r.stderr)
+  assert.match(r.stdout, /recorded in \.rig\/problems\.jsonl/)
+  assert.notEqual(sdlc(repo, ['problem']).code, 0)
+  const ctx = JSON.parse(sdlc(repo, ['hook', 'session-start'], { input: JSON.stringify({ session_id: 's1' }) }).stdout).hookSpecificOutput.additionalContext
+  assert.match(ctx, /rig problem reported \d{4}-\d{2}-\d{2}: npm test cannot start: node_modules missing/)
+  assert.match(ctx, /sdlc\.ts problem "<what>"/)
+})

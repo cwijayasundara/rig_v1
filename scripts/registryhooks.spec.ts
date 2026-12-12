@@ -227,10 +227,11 @@ test('a Write/Edit that weakens a committed registry is labelled harness tamper 
   assert.match(stop().stdout, /harness-tamper[\s\S]*sensor unit no longer blocks/)
 })
 
-test('SessionStart tells the model to read and write with tools and run one command per Bash call', () => {
+// P4 (2026-12-12): the permission layer bounds the shell, not prose; only the write rule stays, with its reason.
+test('SessionStart asks for writes through Edit or Write with the reason, and sets no one-command-per-call rule', () => {
   const ctx = JSON.parse(hook(repo, 'session-start', { session_id: 's1' }).stdout).hookSpecificOutput.additionalContext
-  assert.match(ctx, /read files with Read, Grep and Glob and change them with Edit or Write/)
-  assert.match(ctx, /run each command as its own Bash call \(no `cd`, pipes, redirects, `&&`, `;` or heredocs\)/)
+  assert.match(ctx, /change files with Edit or Write, not a shell redirect or heredoc: the per-edit checks run only on those/)
+  assert.doesNotMatch(ctx, /own Bash call|compound/)
 })
 
 test('Opus runs edit and turn sensors continuously by default with no active change', () => {

@@ -54,9 +54,10 @@ test('final review: a bare session that fails still has its work committed, so t
 
 import { BARE_PROMPT } from './setup.mjs'
 
-test('final review (denials): the bare prompt gives the same tool advice rig sessions get', () => {
-  assert.match(BARE_PROMPT, /read files with Read, Grep and Glob and change them with Edit or Write/)
-  assert.match(BARE_PROMPT, /run each command as its own Bash call/)
+test('P4: the bare prompt sets no shell-shape rule; every arm gets the read-only allow forms instead', async () => {
+  assert.doesNotMatch(BARE_PROMPT, /own Bash call|compound commands/)
+  const { EVAL_ALLOW } = await import('./lib/cli.mjs')
+  for (const r of ['Bash(head *)', 'Bash(rg *)', 'Bash(gh pr list *)']) assert.ok(EVAL_ALLOW.includes(r), r)
 })
 
 test('orderArms: the same seed repeats an order, and across runs no arm is always first', () => {

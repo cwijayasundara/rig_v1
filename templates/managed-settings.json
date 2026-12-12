@@ -10,7 +10,8 @@
       "Skill(rig-start)", "Skill(rig-start *)", "Skill(rig-plan)", "Skill(rig-plan *)", "Skill(rig-build)", "Skill(rig-build *)",
       "Skill(rig-test)", "Skill(rig-test *)", "Skill(rig-pr)", "Skill(rig-pr *)", "Skill(rig-rule)", "Skill(rig-rule *)", "Skill(rig-arch)", "Skill(rig-arch *)", "Skill(rig-app)", "Skill(rig-app *)",
       "Skill(rig-chart)", "Skill(rig-chart *)", "Skill(rig-testplan)", "Skill(rig-testplan *)", "Skill(rig-wiki)", "Skill(rig-wiki *)", "Skill(rig-learn)", "Skill(rig-learn *)", "Skill(rig-upgrade)", "Skill(rig-upgrade *)",
-      "Bash(gh pr comment *)", "Bash(gh pr view *)"
+      "Bash(gh pr comment *)", "Bash(gh pr view *)",
+      "Bash(git status)", "Bash(git status *)", "Bash(git diff)", "Bash(git diff *)", "Bash(git log)", "Bash(git log *)", "Bash(git show *)", "Bash(git grep *)", "Bash(gh pr list *)", "Bash(ls)", "Bash(ls *)", "Bash(cat *)", "Bash(head *)", "Bash(tail *)", "Bash(wc *)", "Bash(grep *)", "Bash(rg *)", "Bash(echo *)", "Bash(cd *)"
     ],
     "ask": [
       "Edit(./.rig/sensors.json)", "Edit(./.rig/rules.json)", "Edit(./.rig/layers.approved.json)", "Edit(./.rig/ratchets.json)", "Edit(./.rig/gen/**)", "Edit(./.rig/lessons.md)", "Edit(./.rig/lessons-archive.md)", "Edit(./.claude/settings.json)",

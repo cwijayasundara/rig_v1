@@ -6,7 +6,7 @@ allowed-tools: Bash(node --disable-warning=ExperimentalWarning ${CLAUDE_PLUGIN_R
 ---
 # Code wiki
 
-`S` means `node --disable-warning=ExperimentalWarning ${CLAUDE_PLUGIN_ROOT}/scripts/sdlc.ts`. Run each command as its own Bash call and quote what it prints.
+`S` means `node --disable-warning=ExperimentalWarning ${CLAUDE_PLUGIN_ROOT}/scripts/sdlc.ts`. Quote what it prints.
 
 1. **init.** `S wiki init` asks Sonnet to propose `.rig/wiki.json` (pages, purposes, the paths each page is built from) and stops. A person edits it: at most 30 pages, unique titles.
 2. **build.** `S wiki build --max-usd <N>` prints an estimate first and writes `.rig/wiki/<page>.md`, `index.md` and `state.json`. Every body line is one sentence ending in a citation such as `[src/a.ts#f]`; a script validates this and a clean-context reviewer drops claims the cited code does not support. Add `--page <title>` to build one page.
