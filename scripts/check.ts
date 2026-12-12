@@ -244,7 +244,12 @@ export function editFindings(rel: string): Finding[] {
   if (!snap) return []
   const { registry: config, rules } = loadConfig()
   const slugs = [activeSlug()].filter((s): s is string => Boolean(s))
-  return applyWaivers(builtinsApplied(builtinFindings(fileDiff(snap, rel), config, rules, fileLines([rel]), 'edit', slugs, [rel], onDisk, null, config.gates.plan), config), slugs).findings
+  let diff: FileDiff[]
+  try { diff = fileDiff(snap, rel) } catch (err) {
+    process.stderr.write(`rig: could not read the diff: ${err instanceof Error ? err.message : String(err)}\n`)
+    return []
+  }
+  return applyWaivers(builtinsApplied(builtinFindings(diff, config, rules, fileLines([rel]), 'edit', slugs, [rel], onDisk, null, config.gates.plan), config), slugs).findings
 }
 
 // The changes a diff carries evidence for, as CI reads them.
@@ -280,6 +285,21 @@ function humanRowsAdded(base: string): string[] {
     const before = new Set(list(git(['show', `${base}:${f}`])).map(w => JSON.stringify(w)))
     const added = list(exists(path.join(ROOT, f)) ? read(path.join(ROOT, f)) : null).filter(w => !before.has(JSON.stringify(w)))
     for (const w of added.length ? added : [{}]) rows.push(Object.keys(w).length ? `chart waiver chart-${n} finding ${clean(w.finding ?? '?')}: "${clean(w.reason ?? '?')}" by ${clean(w.by ?? '?')}` : `chart waiver chart-${n} (removed or unreadable)`)
+  }
+  // adjudications.json: each ruling the PR adds or edits clears a surviving mutant, a person's decision CI cannot recompute, so it is a row
+  // whatever the risk tier. A malformed ruling (no by, reason or clause, or an unknown verdict) is still a row, marked invalid.
+  for (const f of (git(['diff', '--name-only', base, 'HEAD', '--', '.rig/changes']) ?? '').split('\n')) {
+    const slug = /^\.rig\/changes\/([^/]+)\/adjudications\.json$/.exec(f)?.[1]
+    if (!slug) continue
+    const obj = (t: string | null): Record<string, unknown> | null => { try { const v = JSON.parse(t ?? '{}') as unknown; return v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : null } catch { return null } }
+    const before = obj(showAt(base, f)) ?? {}, after = obj(exists(path.join(ROOT, f)) ? read(path.join(ROOT, f)) : null)
+    const changed = after ? Object.entries(after).filter(([m, v]) => JSON.stringify(before[m]) !== JSON.stringify(v)) : []
+    if (!changed.length) { rows.push(`adjudication ${clean(slug)} (${after ? 'rulings removed' : 'removed or unreadable'})`); continue }
+    for (const [m, v] of changed) {
+      const a = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
+      const bad = ['by', 'because', 'clause'].filter(k => typeof a[k] !== 'string' || !(a[k] as string).trim()).concat(['non-bug', 'clause-vacuous'].includes(String(a.verdict)) ? [] : ['verdict'])
+      rows.push(`adjudication ${clean(slug)} ${clean(m)}${bad.length ? ` (invalid: no valid ${bad.join(', ')})` : ''}: ${clean(a.verdict ?? '?')} on ${clean(a.clause ?? '?')} "${clean(a.because ?? '?')}" by ${clean(a.by ?? '?')}`)
+    }
   }
   // autonomy.json: the rung is a person's decision; every PR that adds or edits it is a row, naming the newest history row's author.
   if ((git(['diff', '--name-only', base, 'HEAD', '--', AUTONOMY_JSON]) ?? '').trim()) {

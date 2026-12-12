@@ -556,12 +556,13 @@ test('at CI a harness-tamper waiver in the PR never waives, exact file or *; oth
 // A fake gh answers the reviews lookup; the event payload says who opened the PR and which commit is its head.
 let prN = 0
 // reviews may use the commit id 'HEAD', replaced by the real checked-out commit; a fake gh answers the lookup.
-const prRun = (reviews: unknown[], head = 'HEAD') => {
+const WAIVER_ROW = { '.rig/waivers.jsonl': JSON.stringify({ slug: 'tiny', sensor: 'red-proof', file: '*', reason: 'forged', by: 'dev', at: '2026-10-03T00:00:00Z' }) + '\n' }
+const prRun = (reviews: unknown[], head = 'HEAD', files: Record<string, string> = WAIVER_ROW) => {
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'rig-gh-'))
   gitIn(repo, 'checkout', '-q', 'main')
   gitIn(repo, 'checkout', '-qb', `pr${++prN}`)
   sdlc(repo, ['new', 'tiny', '--type', 'chore'])
-  write(repo, '.rig/waivers.jsonl', JSON.stringify({ slug: 'tiny', sensor: 'red-proof', file: '*', reason: 'forged', by: 'dev', at: '2026-10-03T00:00:00Z' }) + '\n')
+  for (const [rel, text] of Object.entries(files)) write(repo, rel, text)
   gitIn(repo, 'add', '-A')
   gitIn(repo, 'commit', '-qm', 'pr')
   const sha = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).stdout.trim()
@@ -579,6 +580,17 @@ test('CI blocks added approval/waiver rows with no independent review of the hea
   assert.match(none.stdout, /\[human-approval\][\s\S]*no approving review of [0-9a-f]{7} from someone other than dev/)
   const self = prRun([{ user: { login: 'dev' }, state: 'APPROVED', author_association: 'MEMBER', commit_id: 'HEAD' }])
   assert.match(self.stdout, /human-approval/, 'the author cannot approve their own rows')
+})
+
+test('CI blocks an added mutant adjudication with no independent review, whatever the risk tier, and marks a malformed one invalid', { skip: !posix }, () => {
+  const adj = (v: object) => ({ '.rig/changes/tiny/adjudications.json': JSON.stringify(v) })
+  const none = prRun([], 'HEAD', adj({ M1: { verdict: 'non-bug', clause: 'C1', because: 'equivalent', by: 'dev' } }))
+  assert.equal(none.code, 1, none.stdout)
+  assert.match(none.stdout, /\[human-approval\][\s\S]*no approving review/)
+  assert.match(none.stdout, /adjudication tiny M1: non-bug on C1 "equivalent" by dev/)
+  const lead = prRun([{ user: { login: 'lead' }, state: 'APPROVED', author_association: 'MEMBER', commit_id: 'HEAD' }], 'HEAD', adj({ M1: { verdict: 'non-bug', clause: 'C1', because: 'equivalent', by: 'dev' } }))
+  assert.doesNotMatch(lead.stdout, /\[human-approval\]/, lead.stdout)
+  assert.match(prRun([], 'HEAD', adj({ M2: { verdict: 'whatever', by: 'dev' } })).stdout, /adjudication tiny M2 \(invalid: no valid because, clause, verdict\)/)
 })
 
 test('CI rejects a stale approval, a later change-request, a drive-by reviewer, and a run outside GitHub', { skip: !posix }, () => {

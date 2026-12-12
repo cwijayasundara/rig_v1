@@ -262,7 +262,9 @@ function hookStop(input: HookInput = {}): { halt: boolean; warn?: string } {
   const { registry, rules, errors } = loadConfig()
   const { mode, model } = modeNow(registry, input)
   const gate = readGate()
-  const diffs = turnDiff(snap).filter(d => isSource(d.file, registry.paths) || isProtected(d.file) || matchesAny(d.file, contractGlobs(registry.contracts)))
+  let turn: ReturnType<typeof turnDiff>
+  try { turn = turnDiff(snap) } catch (err) { return { halt: false, warn: `rig: could not read the diff: ${err instanceof Error ? err.message : String(err)}` } }
+  const diffs = turn.filter(d => isSource(d.file, registry.paths) || isProtected(d.file) || matchesAny(d.file, contractGlobs(registry.contracts)))
   if (!diffs.length) return { halt: false }
   const hash = diffHash(diffs) + sha(read(SENSORS_PATH) + read(path.join(SDLC, 'rules.json'))) + mode
   if (gate.passed.main === hash) return { halt: false }
