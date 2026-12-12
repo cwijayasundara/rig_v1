@@ -44,10 +44,11 @@ test('start-brief and `superpowers` warn, never fail, when the plugin is absent'
 
 test('start, plan, chart and init tell the model what to do without superpowers', () => {
   const skill = (n: string) => fs.readFileSync(path.resolve(import.meta.dirname, `../skills/${n}/SKILL.md`), 'utf8')
-  assert.match(skill('start'), /superpowers `WARNING`, skip the `Skill` call/)
+  assert.match(skill('start'), /brief has no superpowers `WARNING`/)
   assert.match(skill('plan'), /`S superpowers` prints a `WARNING`/)
   assert.match(skill('chart'), /[Rr]un `S superpowers`: on a `WARNING`/)
-  assert.match(skill('init'), /\*\*Superpowers\.\*\*/)
+  // P5 pass 2: behaviour, the **Superpowers.** label went; the check and its warning path stay.
+  assert.match(skill('init'), /`S superpowers`: on a `WARNING`/)
 })
 
 test('superpowers: user settings disable it, the project overrides the user, the local file overrides the project', () => {

@@ -39,8 +39,7 @@ test('start keeps open questions a person\'s, orders documents by recency and as
   // asks: none (no plan gate): an open question is answered by the agent and listed in the PR, never a stop (2026-12-12 eval).
   assert.match(start, /For any change, an open question nobody is there to answer is not a stop: record your recommended answer under `## Decisions`[^\n]*`\(proposed at start\)`/)
   assert.match(start, /Stop only while `## Open questions` has an item a person must answer \(never under `asks: none`\)/)
-  assert.match(start, /the latest wins/)
-  assert.match(start, /design system/)
+  // P5 pass 2: prose, document recency and the UI design-system question are advice, not a gate.
 })
 
 test('start reports the weight; plan writes light plans itself in 30 lines', () => {
@@ -149,10 +148,9 @@ test('build writes and freezes the tests, then the code, in one context with no 
   assert.doesNotMatch(build, /Test writer: launch|the main thread does not write the code|implementer on the `fallback` model/)
   assert.match(build, /before reading the bodies of source files the plan changes[^\n]*--expect-fail/)
   assert.match(build, /Run `S tests-freeze <slug>`: it hashes[^\n]*and commits them/)
-  assert.match(build, /formal checker[^\n]*frozen[^\n]*## Formal command/)
-  assert.ok(build.indexOf('(b) Run `S tests-freeze') < build.indexOf('(c) Code, only after `S tests-freeze`'), 'the code comes after the freeze')
-  assert.ok(build.indexOf('(c) Code') < build.indexOf('S intent-record <slug> <E-id>'), 'intent-record, mutants and adjudication are in (c)')
-  assert.match(build, /enforced once committed/)
+  assert.match(build, /formal checker[^\n]*## Formal command[^\n]*frozen/)
+  // P5 pass 2: prose, sentence order and the 'enforced once committed' explanation; the freeze scripts block a late edit.
+  assert.match(build, /\(c\) Code, only after `S tests-freeze`/)
   assert.match(build, /never editing a frozen test[^\n]*`S tests-freeze <slug> --why/)
   assert.match(build, /at most 60 lines/)
 })
@@ -180,8 +178,9 @@ test("start keeps an existing test's rule: a contradiction is an open question a
   assert.match(text('skills/plan/SKILL.md'), /Grep every test directory, also those only a separate script runs/)
 })
 
+// P5 pass 2: behaviour, `S baseline` registers the unrun test scripts (its own spec checks it); the skill now only names the step.
 test('init leaves every test script no sensor runs to the baseline, which registers it', () => {
-  assert.match(text('skills/init/SKILL.md'), /registers each test script no sensor runs as a command sensor itself \(cadence `turn` when the script passes fast, `ci` otherwise/)
+  assert.match(text('skills/init/SKILL.md'), /\bS baseline\b[^\n]*registers test scripts no sensor runs/)
 })
 
 // The 2026-11-14 brownfield dry run: commander's typed `eslint .` failed on all of the vendored .rig/bin/*.ts (167 errors).

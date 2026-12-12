@@ -46,17 +46,18 @@ test('pr fixes every review finding without asking, re-verifies with the script 
   assert.match(pr, /never a second review/i)
   assert.match(pr, /`S activate <slug>` so the hooks guard the fixes/)
   assert.match(pr, /After a stop in step 4 for an unplanned file[^.]*still ship review\.md/)
-  assert.match(pr, /same check fails twice after the fix wave, request a waiver with `S waive --request <sensor> <file> <reason>`[^.]*continue to step 5 and `S pr`/i)
+  assert.match(pr, /same check fails twice, request a waiver with `S waive --request <sensor> <file> <reason>`[^.]*continue to step 5/i)
   assert.match(pr, /plan-gate, harness-tamper, contracts and secrets there is no request: stop and show the check to the person/)
   assert.match(pr, /stop and tell the person[^.]*plan\.md does not list/i)
 })
 
 test('start invokes superpowers:brainstorming on the intent and ends with spec.md holding ## Blast radius; plan invokes superpowers:writing-plans into plan.md', () => {
   const s = skill('start'), p = skill('plan')
-  assert.match(s, /superpowers:brainstorming/); assert.match(s, /## Blast radius/); assert.match(s, /the design doc is frozen/)
+  assert.match(s, /superpowers:brainstorming/); assert.match(s, /## Blast radius/); assert.match(s, /design doc is frozen/i)
   assert.doesNotMatch(s, /Delegate code searches to one `Explore` agent/, 'the brainstorm does its own recon')
-  assert.match(p, /superpowers:writing-plans/); assert.match(p, /plans hold interfaces and acceptance tests, never code/)
-  assert.match(p, /not `docs\/superpowers\/plans\/`[^\n]*skip the skill's execution-method question/)
+  assert.match(p, /superpowers:writing-plans/); assert.match(p, /interfaces and acceptance tests and no code bodies/)
+  // P5 pass 2: prose, the plan-location advice is gone; the execution-method question stays skipped.
+  assert.match(p, /skip the skill's execution-method question/)
   assert.match(p, /## Files[^\n]*inside[^\n]*## Blast radius/)
 })
 

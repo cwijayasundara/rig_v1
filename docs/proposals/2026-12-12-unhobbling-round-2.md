@@ -50,7 +50,7 @@ Done: read-only Bash allow rules in both settings templates and the eval allow-l
 Allow the safe compound and read-only forms in the eval allow-list (`eval/lib/cli.mjs`) and the template settings, or show why each stays denied; then delete the "own Bash call" rule from the SessionStart context (`scripts/hooks.ts` `hookSessionStart`) and the skills. Decided by: denials per run and $ per accepted run on `hard`.
 
 ### P5. Skill text as goal, reasons and done (R4) - first pass done on feat/unhobble-r3
-First pass (rules in `2026-12-12-skill-rewrite-rules.md`): skills, agents and format files 134 KB -> 121 KB. The 40% target was not reached: about 600 spec assertions pin skill wording, and the pass kept every pinned rule. Next: sort those assertions into boundary pins (keep) and prose pins (rewrite to check behaviour), then cut again.
+First pass (rules in `2026-12-12-skill-rewrite-rules.md`): skills, agents and format files 134 KB -> 121 KB. The 40% target was not reached: about 600 spec assertions pin skill wording, and the pass kept every pinned rule. Pass 2 sorted the pinned assertions (boundary kept, behaviour re-pointed, prose removed) and cut again: 121 KB -> 104 KB (78% of the start). The rest is boundary text and parsed formats; a further cut means changing what scripts parse, not prose.
 Skills and agents are 135 KB (chart 23 KB, init 16 KB, pr 12 KB); absolute words remain (chart 67 "never / only / do not", pr 37); `pr` step 4 is one 2,000-character paragraph. Keep only order that matters and boundaries with their reason; delete rules a check enforces. Target under 40% of today's size. Decided by: `npm run e2e` and `eval:chart`.
 
 ### P6. Stop calling brainstorming and then overriding it - done on feat/unhobble-r3

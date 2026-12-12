@@ -180,7 +180,7 @@ test('the architect writes ## Access when the PRD has roles, and QA writes an al
 // A live sprint-1 chart fixed layering by replacing "checked by review" with an `ast` test in the architecture, intents and ADR,
 // but the design doc the architect drew from still said "by review". The fix round must keep that doc in step.
 test('chart skill: the fix round updates the design doc lines a fix contradicts', () => {
-  assert.match(skill, /fix round[^\n]*design doc[^\n]*(contradict|out of date|in step)/i)
+  assert.match(skill, /fix[^\n]*also edits those lines of the design doc/i) // P5 pass 2: loosened to the rule, the wording after it was prose
 })
 
 // A live sprint-1 chart wrote import-check cases as "imports only argparse, os, sys, pathlib" and "imports only cart.errors",
@@ -276,7 +276,8 @@ test('chart step 5 confirms the fixes once, and only a confirmed fix or a person
 test('the chart reviewer reads the ledger, reports weakened rules and ledger misuse, and has a confirm mode', () => {
   const evaluator = fidelity('agents/evaluator.md')
   assert.match(evaluator, /requirements\.md/)
-  assert.match(evaluator, /\*\*weakened:\*\*[^\n]*starting at 1/)
+  // P5 pass 2: prose pin removed, the worked 'starting at 1' example is gone; the weakened rule and its constraint words stay
+  assert.match(evaluator, /\*\*weakened:\*\*[^\n]*drops or loosens one of its constraints/)
   assert.match(evaluator, /\*\*ledger:\*\*/)
   assert.match(evaluator, /## Confirm mode[\s\S]*confirmed[\s\S]*reopened: <why>/)
   assert.match(evaluator, /one of the nine above/)
@@ -362,7 +363,8 @@ test('chart: without --ask an absent coverage topic is proposed with the assumpt
 })
 
 test('chart step 1 writes coverage.md from source.md, asks at most the first 4 open topics in the existing batch, and blocks on open rows', () => {
-  for (const w of ['coverage.md', 'templates/prd-topics.md', 'S prd coverage <N>', 'S prd gaps <N>', 'client-gaps.md', '`source.md` only', 'first 4', 'never a second one', 'block `/rig:approve chart-<N>`', 'Never invent a value for an absent topic', 'never the `coverage-*` ones', 'coverage takes the slots first', 'on a re-run with no `coverage.md`', 'the behaviours resting on them, and the design and ADR decisions']) assert.ok(skill.includes(w), w)
+  for (const w of ['coverage.md', 'templates/prd-topics.md', 'S prd coverage <N>', 'S prd gaps <N>', 'client-gaps.md', '`source.md` only', 'first 4', 'never a second one', 'block `/rig:approve chart-<N>`', 'Never invent a value for an absent topic', 'never the `coverage-*` ones', 'on a re-run with no `coverage.md`']) assert.ok(skill.includes(w), w)
+  // P5 pass 2: prose, S prd proposed prints the proposed lines, so the summary wording is not pinned
   assert.match(fs.readFileSync(path.resolve(import.meta.dirname, '../agents/evaluator.md'), 'utf8'), /\*\*missed-topic\*\*/)
 })
 

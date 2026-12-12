@@ -28,3 +28,24 @@ Specs under scripts/*.spec.ts (and eval/*.test.mjs, tests/e2e/**/*.test.mjs) pin
 - it pins only prose that this rewrite removes on purpose → rewrite the assertion to check the new text, or to check the
   rule is gone (assert.doesNotMatch), and add a one-line comment "P5 2026-12-12: <why>".
 Never delete a test that guards a boundary. Run the spec files you touched: node --disable-warning=ExperimentalWarning --test <files>.
+
+## Pass 2: the specs that pin wording (approved by the person 2026-12-12)
+The first pass kept every pinned phrase, so the skills shrank only 10%. In pass 2, sort each assertion that reads a skill,
+agent or format file into one of three kinds, then cut the file toward 40-60% of its pass-1 size.
+
+1. **Boundary pin, keep** (reword the regex only if the rule's new wording needs it). The text states one of:
+   a human gate (approve, waive, SDLC_HUMAN, AskUserQuestion options, answers files); the test freeze, red proof, holdout
+   cases, mutation diff; never editing approval, evidence, ledger or generated files; never --no-verify, never weakening a
+   test, sensor or contract; plan-check and blast radius; secrets; the review tiers, one review, the security pass; the launch
+   budget and draft-PR fallback; an exact S command, flag, path, section name, marker or status line a script, hook or
+   CI parses.
+2. **Behaviour pin, rewrite.** The assertion stands for a behaviour that a script already checks (a spec of that script
+   exists or can be added cheaply). Point the assertion at the script's behaviour, or delete it when the script's own spec
+   already covers it, and cut the prose.
+3. **Prose pin, remove.** Advice, explanations, worked examples, history ("the 2026-10-25 run"), ordering of sentences,
+   tool-usage advice, turn minimising, repeated rules. Replace the assertion with nothing (delete the test, or the one
+   assert line) when its only purpose was to keep the prose; when it records a real failure the skill must still avoid,
+   keep one short sentence in the skill and a loose regex on its key words.
+
+For each test you delete or rewrite, leave a one-line comment in the spec file: `// P5 pass 2: <kind>, <why>`.
+Report the count of assertions per kind for your files.

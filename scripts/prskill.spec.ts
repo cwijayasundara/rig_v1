@@ -142,8 +142,8 @@ test('the reviewer is told to flag public names the intent does not list (shop_a
 })
 
 test('build and test skills load named test-plan data files unchanged and name tests after their AC (shop_app 2026-10-27)', () => {
-  for (const f of ['skills/build/SKILL.md', 'skills/test/SKILL.md']) assert.match(repoText(f), /Data column names a file[^\n]*testplan\/data\/[^\n]*unchanged, never a copy/, f)
-  assert.match(repoText('skills/build/SKILL.md'), /test_ac_1_2_\.\.\./)
+  // P5 pass 2: prose, test.md repeated the build rule and the test_ac_1_2 example is gone (pr refuses an AC no test names).
+  assert.match(repoText('skills/build/SKILL.md'), /Data column names a file[^\n]*testplan\/data\/[^\n]*unchanged, never a copy/)
 })
 
 test('the fix wave records behaviour changes in amendments.md and never edits the approved spec', () => {

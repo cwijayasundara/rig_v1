@@ -41,7 +41,7 @@ test('init skill: pins Sonnet in its frontmatter, so an Opus session does not ru
 })
 
 test('init skill: the baseline runs through `sdlc.ts baseline`, never `run` or `quality` (both need a change, and init has none)', () => {
-  assert.match(skill, /sdlc\.ts baseline/)
+  assert.match(skill, /\bS baseline\b/)
   assert.doesNotMatch(skill, /through `sdlc\.ts run`|sdlc\.ts quality <first-change-slug>/)
 })
 
@@ -95,17 +95,17 @@ test('init skill: --quick and --defaults end by telling the person the commit co
 test('init skill: only brownfield runs wiki init; greenfield and Both never do (2026-10-25 shop_app greenfield got a wiki.json)', () => {
   const brownfield = skill.slice(skill.indexOf('## Brownfield'), skill.indexOf('## Greenfield'))
   const rest = skill.slice(skill.indexOf('## Greenfield'))
-  assert.match(brownfield, /sdlc\.ts wiki init/)
-  assert.doesNotMatch(rest, /sdlc\.ts wiki init/)
+  assert.match(brownfield, /\bS wiki init/)
+  assert.doesNotMatch(rest, /\bS wiki init/)
 })
 
 test('init skill: installs the full copy by default (skills, agents, hooks and formats in the repo); --plugin is the opt-in single copy', () => {
   assert.match(skill, /from `\.rig\/templates\/readme-rig\.md`/)
   // 2026-11-23 rig_v1_test: the plugin-only default left no skill, agent or hook in the target, and the report named no path.
-  assert.match(skill, /sdlc\.ts init --full`, adding `--workflows`/)
+  assert.match(skill, /`S init --full`, adding `--workflows`/)
   assert.doesNotMatch(skill, /sdlc\.ts init --plugin`/, 'no step runs --plugin by default')
   assert.match(skill, /prints an inventory: quote it in full/)
-  assert.match(skill, /in `\.claude\/commands\/rig\/` and is typed `\/rig:x`/)
+  assert.match(skill, /`\.claude\/commands\/rig\/` and are typed `\/rig:x`/)
   assert.match(skill, /Map \(directories[^\n]*`\.rig\/sensors\.json`[^\n]*`\.rig\/guides\/`[^\n]*`\.claude\/commands\/rig\/`/)
 })
 
@@ -114,7 +114,7 @@ test('init skill: the 2026-10-25 shop_app --quick run gaps are closed in the tex
   // Conventions, ran wiki init on greenfield, left the --quick commit on master and was told to chart a sprint-0.md that did not exist.
   assert.match(skill, /files with Write \(never a redirect, `printf` or heredoc\)/)
   assert.match(skill, /Every entry point the manifest declares[^\n]*exists and the smoke test runs it/)
-  assert.match(skill, /Conventions and Gotchas describe only files that exist on disk after the scaffold and the rules that code already follows/)
+  assert.match(skill, /describes only files that exist on disk after the scaffold and the rules that code already follows/)
   const greenfield = skill.slice(skill.indexOf('## Greenfield'), skill.indexOf('## Both'))
   assert.match(greenfield, /Skip the Brownfield \*\*Wiki\*\* step/)
   assert.match(skill, /Under `--defaults` and `--quick` do not commit[^\n]*`git branch -m main` first when the repo has no commits and is not on `main`/)
