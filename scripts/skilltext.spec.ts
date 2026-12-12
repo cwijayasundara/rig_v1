@@ -35,7 +35,10 @@ test('the pr outline and the plan share one show-me template that has the diff, 
 
 test('start keeps open questions a person\'s, orders documents by recency and asks about the design system for UI', () => {
   const start = text('skills/start/SKILL.md')
-  assert.match(start, /only a person closes an open question/)
+  assert.match(start, /only a person closes an open question[^\n]*except under `asks: none`/)
+  // asks: none (no plan gate): an open question is answered by the agent and listed in the PR, never a stop (2026-12-12 eval).
+  assert.match(start, /For any change, an open question nobody is there to answer is not a stop: record your recommended answer under `## Decisions`[^\n]*`\(proposed at start\)`/)
+  assert.match(start, /Stop only while `## Open questions` has an item a person must answer \(never under `asks: none`\)/)
   assert.match(start, /the latest wins/)
   assert.match(start, /design system/)
 })

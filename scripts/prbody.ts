@@ -87,14 +87,15 @@ function claimsNote(review: string, claims: ClaimRow[] | undefined): string {
 
 // Behaviours of the change that rest on a value nobody at the client said: the marker on the behaviour, or a cited proposed ledger row.
 function proposedNote(spec: string, requirements: string | undefined): string {
-  if (!requirements) return ''
-  const proposed = parseLedger(requirements).filter(r => r.origin === 'proposed' || r.origin === 'unattributed')
+  const proposed = !requirements ? [] : parseLedger(requirements).filter(r => r.origin === 'proposed' || r.origin === 'unattributed')
   const rows = bullets(section(spec, 'Behaviours')).flatMap(l => {
     const id = /\bB\d+\b/.exec(l)?.[0]
     const via = proposed.filter(r => new RegExp(`\\b${r.id.replace(/[.]/g, '\\.')}\\b`).test(l) || (r.alias !== null && new RegExp(`\\b${r.alias.replace(/[.]/g, '\\.')}\\b`).test(l))).map(r => r.alias ?? r.id)
     return id && (/\((?:proposed|default|decided) at (?:chart|start)\)/i.test(l) || via.length) ? [`${id}${via.length ? ` (cites ${via.join(', ')})` : ' (marked)'}`] : []
   })
-  return rows.length ? `Rests on values nobody at the client said: ${rows.join(', ')}. Ask the owner to confirm them before merging.` : ''
+  // An open question answered by the agent under `asks: none` (skills/start): the reviewer is the first person to see the answer.
+  const decided = bullets(section(spec, 'Decisions')).filter(l => /\((?:proposed|default|decided) at start\)/i.test(l))
+  return [rows.length ? `Rests on values nobody at the client said: ${rows.join(', ')}. Ask the owner to confirm them before merging.` : '', decided.length ? `Open questions the agent answered at start, with no person asked; confirm each before merging:\n${decided.join('\n')}` : ''].filter(Boolean).join('\n\n')
 }
 
 // The test writer's hand-off: when the tests were frozen and why each later freeze changed a frozen test.

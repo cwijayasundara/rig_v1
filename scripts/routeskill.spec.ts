@@ -23,8 +23,8 @@ test('start skill: a "full" reply before approval discards the seeded spec and r
   assert.match(text, /before `\/rig:approve`[^\n]*discard the seeded `spec\.md` behaviours and run step 2 in full/)
 })
 
-test('start skill: the quick path never lets a default stand in for a person closing an open question', () => {
-  assert.match(text, /a person answers it, never a default you record/)
+test('start skill: the quick path lets no default stand in for a person, except under asks: none', () => {
+  assert.match(text, /a person answers it, never a default you record, except under `asks: none`/)
 })
 
 test('start skill: route: quick skips the brainstorm and the question batch', () => {
