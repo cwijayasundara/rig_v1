@@ -42,13 +42,14 @@ test('Stop blocks twice, then lets the turn end with a system message and unreso
   assert.ok(!fs.existsSync(path.join(repo, '.rig/unresolved.json')))
 })
 
-test('a block that survives a fix asks for the premise the fix rested on; a new block does not', () => {
+test('a block that survives a fix is listed as still failing, with no scripted reasoning; a new block is not', () => {
   sdlc(repo, ['new', 'xx', '--type', 'chore'])
   hook(repo, 'prompt-submit', {})
   tamper()
-  assert.doesNotMatch(JSON.parse(stop().stdout).reason, /premise/, 'a first block has no fix to question')
+  assert.doesNotMatch(JSON.parse(stop().stdout).reason, /Still failing/, 'a first block has no fix to question')
   const again = JSON.parse(stop().stdout).reason as string
-  assert.match(again, /Still failing after your last fix:[\s\S]*test-tamper test\/a\.test\.js[\s\S]*premise[\s\S]*one sentence/)
+  assert.match(again, /Still failing after your last fix:\n- test-tamper test\/a\.test\.js/)
+  assert.doesNotMatch(again, /premise|one sentence/, 'the failures go back; how to reason about them does not')
   hook(repo, 'prompt-submit', {})
   tamper()
   JSON.parse(stop().stdout)
@@ -56,7 +57,7 @@ test('a block that survives a fix asks for the premise the fix rested on; a new 
   write(repo, 'test/b.test.js', "it.only('y', () => {})\n")
   const moved = JSON.parse(stop().stdout).reason as string
   assert.match(moved, /attempt 2\/2[\s\S]*test\/b\.test\.js/)
-  assert.doesNotMatch(moved, /premise/, 'the last fix worked; this block is new')
+  assert.doesNotMatch(moved, /Still failing/, 'the last fix worked; this block is new')
 })
 
 test('a block whose message carries a count still survives when a fix only moves the count', () => {
