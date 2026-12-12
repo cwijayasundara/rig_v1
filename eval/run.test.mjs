@@ -337,7 +337,7 @@ test("an arm's models.light reaches the sandbox registry", async () => {
   const plain = createSandbox({ name: 'models-none', out: fs.mkdtempSync(path.join(os.tmpdir(), 'rig-eval-models-')) })
   await setupRig(plain, ARMS.find(a => a.id === 'sonnet-rig'), { dry: true })
   assert.equal(JSON.parse(plain.read('.rig/sensors.json')).models, undefined, 'an arm without models leaves the registry default')
-  assert.deepEqual(ARMS.filter(a => a.id.startsWith('sonnet-rig')).map(a => [a.id, a.model, a.rig, a.policy]), [['sonnet-rig', 'claude-sonnet-5-5', true, 'continuous'], ['sonnet-rig-light-haiku', 'claude-sonnet-5-5', true, 'continuous'], ['sonnet-rig-on', 'claude-sonnet-5-5', true, 'continuous'], ['sonnet-rig-light-sonnet', 'claude-sonnet-5-5', true, 'continuous']])
+  assert.deepEqual(ARMS.filter(a => a.id.startsWith('sonnet-rig')).map(a => [a.id, a.model, a.rig, a.policy]), [['sonnet-rig', 'claude-sonnet-5-5', true, 'continuous'], ['sonnet-rig-light-haiku', 'claude-sonnet-5-5', true, 'continuous'], ['sonnet-rig-on', 'claude-sonnet-5-5', true, 'continuous'], ['sonnet-rig-loop', 'claude-sonnet-5-5', true, 'continuous'], ['sonnet-rig-light-sonnet', 'claude-sonnet-5-5', true, 'continuous']])
 })
 
 test("a plugin whose registry.ts has models but no light pair (ref 7324485) gets no models key and modelsIgnored", async () => {
@@ -457,4 +457,18 @@ test('the rig-on base equals the rig-start base', async () => {
     files.push(list(sb.dir))
   }
   assert.deepEqual(files[0], files[1])
+})
+
+test('the loop arms measure the shipped one-session chain: rig on, loop true', () => {
+  for (const id of ['sonnet-rig-loop', 'haiku-rig-loop']) {
+    const a = ARMS.find(x => x.id === id)
+    assert.ok(a, id)
+    assert.equal(a.loop, true)
+    assert.equal(a.rig, true)
+  }
+})
+
+test('a loop arm on a variant whose phases edit contracts is refused before anything installs', async () => {
+  const sb = createSandbox({ name: 'loop-refuse', out: fs.mkdtempSync(path.join(os.tmpdir(), 'rig-loop-')) })
+  await assert.rejects(setupRig(sb, ARMS.find(a => a.id === 'haiku-rig-loop'), { dry: true, variant: 'traps' }), /loop arm runs only on the hard and ui variants/)
 })

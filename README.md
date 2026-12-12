@@ -267,7 +267,7 @@ A change's status comes from which of its files exist: spec, plan, approve, buil
 | `/rig:init [--quick \| --defaults] [greenfield "<stack and goal>"]` | First time in a repo. Writes CLAUDE.md, `.rig/`, the README block, and vendors the harness. | tokens, once |
 | `/rig:start "<task>" \| <slug> \| .rig/product/sprints/sprint-<N>/intents/<slug>.md` | Any new task, a charted intent, or resuming a change. Writes `intent.md` and `spec.md`. | tokens |
 | `/rig:plan` | Writing `plan.md` for a specced change. | tokens |
-| `/rig:build` | Approved spec and plan: a separate test writer writes the tests, they are frozen by hash, then the code is built until they pass. | tokens |
+| `/rig:build` | Approved spec and plan: the tests are written and seen to fail, frozen by hash, then the code is built until they pass, all in one context. | tokens |
 | `/rig:test` | After the build: run `verify` and record `verify.json`. | mostly zero-token |
 | `/rig:pr` | Ship: a clean-context Opus reviewer agent (diff and intent only) and an Opus security agent on the delta, builder triage, fixes, then one commit, push and PR. | tokens |
 | `/rig:chart <N> [--ask]` | Architect: the sprint's PRD becomes intents, architecture and ADRs on branch `rig/chart-<N>`. It asks nothing: each open choice takes the recommended answer, marked `(proposed at chart)` and listed for `/rig:approve chart-<N>`. `--ask` puts the questions to you instead. | tokens |

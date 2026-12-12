@@ -138,13 +138,17 @@ test('intent map: plan writes the map and projects Behaviours, build records res
   assert.match(approve, /freeze\.json/)
 })
 
-test('build splits the test writer from the implementer and freezes the tests between them', () => {
+// Unhobbling P1 (docs/proposals/2026-12-12-unhobbling-round-2.md): one context writes the tests, freezes them, then writes the code; the
+// freeze, red-proof, mutation-diff and holdout cases keep the tests honest, not a separate test-writer or implementer agent.
+test('build writes and freezes the tests, then the code, in one context with no test-writer or implementer agent', () => {
   const build = text('skills/build/SKILL.md')
-  assert.match(build, /Test writer: launch one `general-purpose` agent on the `build` model, in the foreground, with a brief of at most 40 lines/)
-  assert.match(build, /never the bodies of source files the plan changes[^\n]*--expect-fail/)
+  assert.match(build, /both in this context/)
+  assert.doesNotMatch(build, /Test writer: launch|the main thread does not write the code|implementer on the `fallback` model/)
+  assert.match(build, /before reading the bodies of source files the plan changes[^\n]*--expect-fail/)
   assert.match(build, /Run `S tests-freeze <slug>`: it hashes[^\n]*and commits them/)
   assert.match(build, /formal checker[^\n]*frozen[^\n]*## Formal command/)
-    assert.ok(build.indexOf('(c) Implementer') < build.indexOf('S intent-record <slug> <E-id>'), 'intent-record, mutants and adjudication are in (c)')
+  assert.ok(build.indexOf('(b) Run `S tests-freeze') < build.indexOf('(c) Code, only after `S tests-freeze`'), 'the code comes after the freeze')
+  assert.ok(build.indexOf('(c) Code') < build.indexOf('S intent-record <slug> <E-id>'), 'intent-record, mutants and adjudication are in (c)')
   assert.match(build, /enforced once committed/)
   assert.match(build, /never editing a frozen test[^\n]*`S tests-freeze <slug> --why/)
   assert.match(build, /at most 60 lines/)
@@ -154,8 +158,7 @@ test('build, pr and test carry the model pair, status line, draft-PR and waiver-
   const build = text('skills/build/SKILL.md'), pr = text('skills/pr/SKILL.md'), test_ = text('skills/test/SKILL.md')
   const status = 'End your answer with one line: status: DONE, status: DONE_WITH_CONCERNS <the concern>, or status: BLOCKED <why>.'
   assert.match(build, /run `S models <slug>`/)
-  assert.match(build, /`weight: light`, one `general-purpose` agent on the `build` model[^\n]*the main thread does not write the code/)
-  assert.match(build, /fails twice on that build, launch one implementer on the `fallback` model/)
+  assert.match(build, /Only when the plan's independent groups of files are too large for one context/)
   assert.match(build, /S pr <slug> --draft "<why>" --message/)
   assert.match(pr, /S pr <slug> --draft "<why>" --message/)
   for (const f of ['skills/build/SKILL.md', 'skills/pr/SKILL.md', 'templates/review-brief.md']) assert.ok(text(f).includes(status), f)

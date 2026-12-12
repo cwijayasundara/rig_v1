@@ -65,6 +65,10 @@ export function liveDriver(sb, phase, { sessions }) {
       if (!active()) throw new Error(`${phase.id}: /rig:start created no change after 2 continuations`)
       return active()
     },
+    // The loop arm's continuation: the person answers open questions, or says carry on.
+    async cont(slug, open) {
+      sessions.run(`${phase.id}-cont`, open ? `/rig:start ${slug}. The person answers your open questions: for each one take the option you recommend, record it under ## Decisions, set ## Open questions to none, then carry on through the plan, build, test and pr in this turn.` : `/rig:build ${slug}. Continue from where it stopped until the PR is open.`, { cont: true })
+    },
     async plan(slug) {
       // /rig:start carries on into the plan in the same turn when it can; a person does not type /rig:plan over a plan that is written and reviewed.
       const has = f => (sb.read?.(`.rig/changes/${slug}/${f}`) ?? '') !== ''

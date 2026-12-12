@@ -1,7 +1,7 @@
 // The linear route runner: the model plans, the person approves, the model builds. No next --json loop.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runChange, ANSWER_ROUNDS } from './flow.mjs'
+import { runChange, runLoop, ANSWER_ROUNDS, LOOP_CONTINUATIONS } from './flow.mjs'
 
 const fakeSb = (approve = { status: 0, stdout: 'approved demo', stderr: '' }) => {
   const calls = []
@@ -81,4 +81,49 @@ test('a refusal that is not about open questions is never answered', async () =>
   const driver = { ...fakeDriver(calls), answer: async () => { calls.push(['answer']) } }
   await assert.rejects(runChange(sb, { id: 'S9' }, driver), /nothing to approve yet/)
   assert.ok(!calls.some(c => c[0] === 'answer'))
+})
+
+// The loop arm: gates.plan false, one session chains the change; continuations only when it stops short of review. No approval anywhere.
+const loopSb = (statuses, spec = '## Open questions\nnone\n', calls = []) => ({
+  calls,
+  sdlc: (args) => { calls.push(['sdlc', args.join(' ')]); return { status: 0, stderr: '', stdout: JSON.stringify({ changes: [{ slug: 'demo', status: statuses.length > 1 ? statuses.shift() : statuses[0] }] }) } },
+  read: () => spec,
+  commitAll: m => { calls.push(['commit', m]); return true },
+})
+const loopDriver = calls => ({ begin: async () => 'demo', cont: async (slug, open) => { calls.push(['cont', slug, open]) } })
+
+test('runLoop: a change that reaches review in the first session needs no continuation and no approval', async () => {
+  const sb = loopSb(['review'])
+  const r = await runLoop(sb, { id: 'S9' }, loopDriver(sb.calls))
+  assert.deepEqual(r, { slug: 'demo', continued: 0 })
+  assert.ok(!sb.calls.some(c => c[0] === 'cont' || /approve/.test(c[1] ?? '')))
+})
+
+test('runLoop: one continuation, told the open questions, when spec.md lists one', async () => {
+  const sb = loopSb(['plan', 'review'], '# spec\n\n## Open questions\n- which file?\n\n## Decisions\n')
+  const r = await runLoop(sb, { id: 'S9' }, loopDriver(sb.calls))
+  assert.equal(r.continued, 1)
+  assert.deepEqual(sb.calls.filter(c => c[0] === 'cont'), [['cont', 'demo', true]])
+  assert.ok(!sb.calls.some(c => /approve/.test(c[1] ?? '')))
+})
+
+test('runLoop: a continuation after a stall with no open questions says so', async () => {
+  const sb = loopSb(['build', 'review'])
+  await runLoop(sb, { id: 'S9' }, loopDriver(sb.calls))
+  assert.deepEqual(sb.calls.filter(c => c[0] === 'cont'), [['cont', 'demo', false]])
+})
+
+test(`runLoop: still short of review after LOOP_CONTINUATIONS (${LOOP_CONTINUATIONS}) throws naming the status`, async () => {
+  const sb = loopSb(['build'])
+  await assert.rejects(runLoop(sb, { id: 'S9' }, loopDriver(sb.calls)), new RegExp(`loop: demo stopped at build after ${LOOP_CONTINUATIONS} continuations`))
+  assert.equal(sb.calls.filter(c => c[0] === 'cont').length, LOOP_CONTINUATIONS)
+})
+
+test('runLoop: session leftovers are committed for a live driver only', async () => {
+  const live = loopSb(['review'])
+  await runLoop(live, { id: 'S9' }, { ...loopDriver(live.calls), sessions: [] })
+  assert.deepEqual(live.calls.at(-1), ['commit', 'chore: session leftovers'])
+  const dry = loopSb(['review'])
+  await runLoop(dry, { id: 'S9' }, loopDriver(dry.calls))
+  assert.ok(!dry.calls.some(c => c[0] === 'commit'))
 })

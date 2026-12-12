@@ -61,7 +61,7 @@ test('a frozen test changed by Write, by a plain fs write (Bash), or deleted blo
   for (const at of ['stop', 'ship', 'ci']) {
     const [f, ...rest] = tamper(r, at)
     assert.deepEqual([rest.length, f?.severity, f?.file, f?.message], [0, 'block', 'tests/a.test.js', 'frozen test changed after the test writer\'s hand-off'], at)
-    assert.match(f?.fix ?? '', /relaunch the test writer.*tests-freeze demo --why/)
+    assert.match(f?.fix ?? '', /tests-freeze demo --why[^\n]*never loosen a frozen test/)
   }
   fs.rmSync(path.join(r, 'tests/a.test.js'))
   assert.equal(tamper(r, 'ci').length, 1)

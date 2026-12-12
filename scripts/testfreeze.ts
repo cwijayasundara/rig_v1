@@ -118,16 +118,16 @@ export function freezeFindings(slug: string, point: string, base: string | null,
     for (const f of r.files) held.set(f.path, f.sha256)
   }
   // The hash check is not run at a commit: tests-freeze commits the changed tests before it records them.
-  if (point !== 'commit') for (const [p, sha] of held) if (digest(p) !== sha) out.push(block('frozen test changed after the test writer\'s hand-off', `relaunch the test writer to change it, then run tests-freeze ${slug} --why "<reason>"; never edit a frozen test in the implementer`, p))
+  if (point !== 'commit') for (const [p, sha] of held) if (digest(p) !== sha) out.push(block('frozen test changed after the test writer\'s hand-off', `a frozen test changes only with its reason, which a person reads: run tests-freeze ${slug} --why "<reason>"; never loosen a frozen test to make code pass`, p))
   if (point === 'stop') return out
   if (base && rewritten(slug, base)) out.push(block('tests.freeze.jsonl was rewritten, not appended', 'restore the file from the base branch and append a row with tests-freeze; never edit the file'))
   // The hand-off commit holds tests only: code already on the branch then was not written against the tests (a from-diff change starts with its code).
   const first = rows[0]?.commit
   if ((point === 'ship' || point === 'ci') && base && first && git(['cat-file', '-e', `${first}^{commit}`]) !== null && !/^from-diff:/m.test(read(path.join(CHANGES, slug, 'intent.md')))) {
-    for (const d of rangeDiff(git(['merge-base', base, first])?.trim() || base, first)) if (isSource(d.file, config.paths) && !frozenKind(d.file, config.paths) && !CONFIG_FILE.test(d.file) && !held.has(d.file)) out.push(block(`code was written before the test writer's hand-off: ${d.file}`, `the code belongs after tests-freeze ${slug}: relaunch the test writer from a branch where the tests come first`, d.file))
+    for (const d of rangeDiff(git(['merge-base', base, first])?.trim() || base, first)) if (isSource(d.file, config.paths) && !frozenKind(d.file, config.paths) && !CONFIG_FILE.test(d.file) && !held.has(d.file)) out.push(block(`code was written before the test writer's hand-off: ${d.file}`, `the code belongs after tests-freeze ${slug}: redo the change on a branch where the tests are frozen first`, d.file))
   }
   // gates.testWriter: a change with behaviours must have been handed off by the test writer; not at a commit, which tests-freeze makes itself.
-  if (point !== 'commit' && config.gates.testWriter && !rows.length && specHasBehaviours(slug)) out.push(block(`${slug} has B-numbered behaviours but no tests.freeze.jsonl row: gates.testWriter is on`, `${skillRef('build')} step 3: launch the test writer, then run tests-freeze ${slug} before writing code`))
+  if (point !== 'commit' && config.gates.testWriter && !rows.length && specHasBehaviours(slug)) out.push(block(`${slug} has B-numbered behaviours but no tests.freeze.jsonl row: gates.testWriter is on`, `${skillRef('build')} step 3: write the tests, then run tests-freeze ${slug} before writing code`))
   return out
 }
 

@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { createSandbox } from '../tests/e2e/lib/sandbox.mjs'
-import { runChange } from '../tests/e2e/lib/flow.mjs'
+import { runChange, runLoop } from '../tests/e2e/lib/flow.mjs'
 import { mergeToMain } from '../tests/e2e/lib/merge.mjs'
 import { scriptedDriver } from '../tests/e2e/driver/scripted.mjs'
 import { createSessions, liveDriver } from '../tests/e2e/driver/live.mjs'
@@ -60,7 +60,7 @@ export async function runOne(arm, n, { dry, out, capRunUsd, failAt, seed = null,
   // Subagents run on the arm's own model (the template pins them to Sonnet), so an arm measures its model; rig's evaluator agent keeps
   // its own pin (spec §3.5) and shows in the per-model usage.
   const sessions = dry ? null : sessionsFactory({ sb, out: sb.root, capUsd: capRunUsd, model: arm.model, effort: arm.effort, allow: EVAL_ALLOW, env: { CLAUDE_CODE_SUBAGENT_MODEL: arm.model } })
-  const row = { arm: arm.id, run: n, model: arm.model, rig: arm.rig, ...(arm.rig && { mode: arm.on ? 'on' : 'start' }), policy: arm.policy ?? null, variant, seed, position, ...(arm.rig && { plugin: pluginSha() }), ...(arm.models && !modelsSupported() && { modelsIgnored: true }), at: new Date().toISOString() }
+  const row = { arm: arm.id, run: n, model: arm.model, rig: arm.rig, ...(arm.rig && { mode: arm.on ? 'on' : arm.loop ? 'loop' : 'start' }), policy: arm.policy ?? null, variant, seed, position, ...(arm.rig && { plugin: pluginSha() }), ...(arm.models && !modelsSupported() && { modelsIgnored: true }), at: new Date().toISOString() }
   let base = null
   let settled = null // HEAD once rig's own setup commits are down: tamper judges the builder's commits, not the harness's
   try {
@@ -76,6 +76,13 @@ export async function runOne(arm, n, { dry, out, capRunUsd, failAt, seed = null,
       }
       else for (const phase of phasesFor(variant)) {
         const driver = failing(dry ? scriptedDriver(sb, phase) : liveDriver(sb, arm.full ? { ...phase, prompt: `${phase.prompt} --full` } : phase, { sessions }), failAt)
+        if (arm.loop) {
+          const { slug, continued } = await runLoop(sb, phase, driver)
+          row.continued = (row.continued ?? 0) + continued
+          mergeToMain(sb, slug)
+          row.phasesDone++
+          continue
+        }
         const { slug, answered } = await runChange(sb, phase, driver)
         row.reapproved = (row.reapproved ?? 0) + (driver.reapproved ?? 0)
         if (driver.reapprovalNotes?.length) row.reapprovalNotes = [...(row.reapprovalNotes ?? []), ...driver.reapprovalNotes]
