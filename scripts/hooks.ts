@@ -313,7 +313,7 @@ function hookStop(input: HookInput = {}): { halt: boolean; warn?: string } {
   }
   gate.blocks.main = attempt
   save()
-  out(JSON.stringify({ decision: 'block', reason: `sdlc quality gate (attempt ${attempt}/${MAX_BLOCKS}): fix these before you finish.\n${formatFindings(findings)}${premiseAsk(survived)}` }))
+  out(JSON.stringify({ decision: 'block', reason: `sdlc quality gate (attempt ${attempt}/${MAX_BLOCKS}): fix these before you finish.\n${formatFindings(findings)}${stillFailing(survived)}` }))
   return { halt: true }
 }
 
@@ -321,8 +321,8 @@ function hookStop(input: HookInput = {}): { halt: boolean; warn?: string } {
 // move (the line, "grew to 15 lines" becoming 13) and listed as they read now.
 const blockText = (f: Finding): string => `${f.sensor} ${f.file ?? ''}: ${f.message}`
 const survivors = (blocks: Finding[]): string[] => { try { const key = (f: Finding): string => blockText(f).replace(/\d+/g, '#'); const old = new Set(readUnresolved().map(key)); return [...new Set(blocks.filter(f => old.has(key(f))).map(blockText))] } catch { return [] } }
-// Attack the premise: a second fix aimed by the same wrong belief fails the same way, so it names that belief before editing.
-const premiseAsk = (survived: string[]): string => survived.length ? `\n\nStill failing after your last fix:\n${survived.map(s => `- ${s}`).join('\n')}\nThat fix rested on a premise that is wrong. Before you edit again, write that premise in one sentence, check it against the check's output and the code it judges, and aim the next fix at what the check shows. If the turn ends unresolved, give the person that sentence.` : ''
+// The specific blocks the last fix did not clear, fed back as they read now. No scripted reasoning about them: thinking does that.
+const stillFailing = (survived: string[]): string => survived.length ? `\n\nStill failing after your last fix:\n${survived.map(s => `- ${s}`).join('\n')}` : ''
 
 const HOOKS: Record<string, (input: HookInput) => void> = {
   'session-start': hookSessionStart,

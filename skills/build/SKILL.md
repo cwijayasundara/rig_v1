@@ -20,7 +20,7 @@ allowed-tools: Bash(node --disable-warning=ExperimentalWarning ${CLAUDE_PLUGIN_R
    A listed test pinning behaviour this change alters is updated to the new expectation (never an assertion removed or loosened); run the whole suite before `/rig:test`.
    When plan.md has `## Phases`, finish and verify one phase before the next and tick it (`- [x]`); a resumed build starts at the first unticked phase.
 4. For an operation that can raise, check each step after the commit point (rename, replace, commit, send): it must not report failure once the change is in place, or the code says why.
-5. The hooks run the sensors after each edit and each turn. Fix what they report; when a finding survives your fix, write in one sentence the premise it rested on and check it before the next. Never weaken a test, sensor or contract file.
+5. The hooks run the sensors after each edit and each turn. Fix what they report. Never weaken a test, sensor or contract file.
 6. For a large plan, run one foreground `general-purpose` agent on the `build` model per independent group of files, each with a brief of at most 60 lines: the behaviours, the files and the test command.
 7. Hidden acceptance cases run in `/rig:test`; a failure names a case id and its requirement: fix the code against it. CI, not the hook hiding them, is the check: it runs every case from the base branch.
 8. An agent that ends `status: BLOCKED`, or a launch denied for the launch budget, gives `S pr <slug> --draft "<why>" --message "<type(scope): summary>"` and no retry.
