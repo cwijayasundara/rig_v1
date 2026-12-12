@@ -133,6 +133,50 @@ test('a failed push on the first pr leaves no pr.md or commit, so a rerun still 
   assert.match(pr().stderr, /pushed sdlc\/demo but gh pr create|gh pr create/)
 })
 
+test('pr refuses a file staged outside the change, before any side effect', () => {
+  sdlc(repo, ['new', 'other'])
+  shipReady()
+  const stray = '.rig/changes/other/intent.md'
+  gitIn(repo, 'add', '-f', stray)
+  const head = gitIn(repo, 'rev-parse', 'HEAD')
+  const r = pr()
+  assert.notEqual(r.code, 0)
+  assert.match(r.stderr, /not shipping: staged file\(s\) outside demo: \.rig\/changes\/other\/intent\.md; unstage them/)
+  assert.equal(gitIn(repo, 'rev-parse', 'HEAD'), head)
+  assert.equal(gitIn(repo, 'rev-parse', '--abbrev-ref', 'HEAD').trim(), 'main')
+  assert.equal(gitIn(repo, 'branch', '--list', 'sdlc/demo').trim(), '')
+  assert.equal(gitIn(repo, 'diff', '--cached', '--name-only').trim(), stray)
+})
+
+test('the commit holds exactly the change\'s files, and a staged file the change ships is fine', () => {
+  shipReady()
+  gitIn(repo, 'add', 'test/a.test.js')
+  assert.equal(pr().code, 0)
+  const shipped = gitIn(repo, 'show', '--name-only', '--format=', 'HEAD').split('\n').filter(Boolean)
+  assert.ok(shipped.includes('test/a.test.js'))
+  assert.ok(shipped.every(f => f === 'test/a.test.js' || f.startsWith('.rig/')), shipped.join(', '))
+  assert.ok(!shipped.some(f => f.startsWith('.rig/changes/') && !f.startsWith('.rig/changes/demo/')))
+})
+
+test('a deleted tracked file of the change ships as a deletion', () => {
+  write(repo, 'src/old.js', 'export const o = 1\n'); gitIn(repo, 'add', '.'); gitIn(repo, 'commit', '-qm', 'old')
+  approvedChange(repo, 'demo'); write(repo, 'test/a.test.js', '// B1\n'); fs.rmSync(path.join(repo, 'src/old.js')); verified(repo, 'demo')
+  const r = pr()
+  assert.equal(r.code, 0, r.stderr)
+  assert.match(gitIn(repo, 'show', '--name-status', '--format=', 'HEAD'), /^D\s+src\/old\.js$/m)
+})
+
+test('a failed push leaves the change active as it was and nothing staged', () => {
+  shipReady()
+  sdlc(repo, ['activate', 'demo'])
+  const active = (): unknown => JSON.parse(sdlc(repo, ['status', '--json']).stdout).active
+  assert.equal(active(), 'demo')
+  gitIn(repo, 'remote', 'add', 'origin', path.join(repo, 'no-such-remote.git'))
+  assert.match(pr().stderr, /git push failed/)
+  assert.equal(active(), 'demo')
+  assert.equal(gitIn(repo, 'diff', '--cached', '--name-only').trim(), '')
+})
+
 test('the Agents list names the model state resolved for a launch whose record has none, and "unknown model" otherwise', () => {
   shipReady()
   const row = (id: string): string => JSON.stringify({ kind: 'launch', id, agent: 'rig-evaluator', model: null, at: 't' }) + '\n'

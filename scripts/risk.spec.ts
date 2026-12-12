@@ -44,10 +44,10 @@ test('no change record, or no review.md, is tier 1, never 0', () => {
   assert.deepEqual(assessRisk(input({}, { 'plan.md': clean['plan.md'] })), { tier: 1, reasons: ['no review.md: the change was not reviewed'] })
 })
 
-test('open, dismissed and unverifiable findings are tier 1, counted and pluralised', () => {
+test('open, builder-fixed, dismissed and unverifiable findings are tier 1, counted and pluralised; a bare → fixed is not open but is not re-reviewed either', () => {
   const review = 'verdict: changes-needed\n## Findings\n- [severity: high] [category: tests] a.ts:1: p → f → fixed (confirmed)\n- [severity: medium] [category: data] b.ts:2: q → g → reopened: still\n- [severity: medium] [category: data] c.ts:2: q → g → fixed\n## Dismissed\n- c.ts:3 r → dismissed: spec B2\n## Unverifiable\n- x → settle by: a journey\n- y → settle by: a test\n'
-  assert.deepEqual(assessRisk(input({}, { ...clean, 'review.md': review })).reasons, ['2 findings still open', '1 finding dismissed by the builder', '2 items the reviewer could not verify'])
-  assert.deepEqual(reviewSignals(review), { open: 2, dismissed: 1, unverifiable: 2 })
+  assert.deepEqual(assessRisk(input({}, { ...clean, 'review.md': review })).reasons, ['1 finding still open', '1 finding fixed by the builder, not re-reviewed', '1 finding dismissed by the builder', '2 items the reviewer could not verify'])
+  assert.deepEqual(reviewSignals(review), { open: 1, claimed: 1, dismissed: 1, unverifiable: 2 })
 })
 
 test('a diff over risk.maxLines is tier 1', () => {

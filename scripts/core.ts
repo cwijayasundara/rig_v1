@@ -86,6 +86,22 @@ export function gitIn(cwd: string, args: string[], trim = true): string | null {
   }
 }
 export const git = (args: string[]): string | null => gitIn(ROOT, args)
+// The strict runner for evidence: stdout (empty is a valid result), or an Error naming the git args and the cause, so "git could
+// not produce it" never reads as "nothing changed".
+export function gitStrictIn(cwd: string, args: string[], trim = true, maxBuffer = 256 * 1024 * 1024): string {
+  try {
+    const text = execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer, timeout: 120_000 })
+    return trim ? text.trim() : text
+  } catch (err) {
+    const e = err as { code?: string; signal?: string; killed?: boolean; stderr?: string | Buffer; message?: string }
+    const stderr = String(e.stderr ?? '').trim().split('\n').slice(0, 5).join('\n')
+    const cause = e.code === 'ENOBUFS' || /maxBuffer/i.test(e.message ?? '') ? 'output larger than 256 MB'
+      : e.code === 'ETIMEDOUT' || e.signal === 'SIGTERM' && e.killed ? 'timed out'
+      : stderr || e.message || 'git failed'
+    throw new Error(`git ${args.join(' ')}: ${cause}`)
+  }
+}
+export const gitStrict = (args: string[]): string => gitStrictIn(ROOT, args)
 // A commit a person or a skill has to act on: when git or its hook refuses, the refusal is shown, not swallowed.
 export function commitShown(args: string[]): boolean {
   const c = spawnSync('git', ['commit', ...args], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })

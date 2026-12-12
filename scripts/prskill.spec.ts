@@ -44,7 +44,7 @@ test('pr skill no longer launches the evaluator', () => {
 test('pr skill keeps the review.md categories, the security agent and a single commit', () => {
   const t = pr()
   assert.match(t, /only for plan-gate, harness-tamper, contracts and secrets do not run `S pr`: leave review\.md for the person/, 'only the four never-requestable sensors stop the ship')
-  assert.match(t, /`description` exactly `rig security review <slug>`/); assert.match(t, /`description` exactly `rig confirm <slug>`/)
+  assert.match(t, /`description` exactly `rig security review <slug>`/)
   assert.match(t, /\[category:/)
   assert.match(t, /review\.md/)
   assert.doesNotMatch(t, /no `origin` remote/, 'the security review is an agent every time: no remote needed, no main-thread fallback')
@@ -108,12 +108,11 @@ test('the security pass checks every touched action against its ## Access row on
 })
 
 // Person's rule 2026-10-28: Sonnet writes, Opus evaluates.
-test('every pr evaluation runs on the model `S models --after-diff` names: the code review and confirm on evaluate, the security review on security', () => {
+test('every pr evaluation runs on the model `S models --after-diff` names: the code review on evaluate, the security review on security', () => {
   const t = pr()
   assert.match(t, /`S models <slug> --after-diff`/)
-  assert.equal(t.match(/launch one `Agent` \(`general-purpose`, the `evaluate` model, foreground(, `description` exactly `rig confirm <slug>`)?\)/g)?.length, 2)
+  assert.equal(t.match(/launch one `Agent` \(`general-purpose`, the `evaluate` model, foreground\)/g)?.length, 1)
   assert.equal(t.match(/launch one `Agent` \(`general-purpose`, the `security` model, foreground, `description` exactly `rig security review <slug>`\)/g)?.length, 1)
-  assert.match(t, /confirm once:[^\n]*the `evaluate` model/)
   assert.doesNotMatch(t, /model: (opus|sonnet)/)
   assert.doesNotMatch(t, /ask for `\/security-review`|^\s*- `\/security-review/m, 'the main-thread /security-review runs on the session\'s Sonnet')
 })
@@ -128,17 +127,14 @@ test('pr copies Pre-existing findings to review.md, untagged, never fixed and ne
   assert.match(t, /Pre-existing[^.]*never fixed/)
 })
 
-test('after the fix wave one fresh agent confirms each fixed finding, raising nothing new', () => {
+test('no agent confirms the fixes: verify re-runs the checks, a Repro must pass, and the fixed lines go to CI or the person (unhobbling R1)', () => {
   const t = pr()
-  assert.match(t, /templates\/confirm-brief\.md/)
-  assert.match(t, / → fixed \(confirmed\)/)
-  assert.match(t, / → reopened: <why>/)
-  assert.match(t, /a reopened finding keeps `verdict: changes-needed`/)
-  const brief = repoText('templates/confirm-brief.md')
-  assert.match(brief, /Raise nothing new/)
-  assert.match(brief, /<n>\. confirmed/)
-  assert.match(brief, /<n>\. reopened: <why>/)
-  assert.ok(brief.trimEnd().split('\n').length <= 30)
+  assert.doesNotMatch(t, /confirm-brief|rig confirm/)
+  assert.match(t, /No agent confirms the fixes/)
+  assert.match(t, /`Repro: <command>` is fixed only when that command now passes/)
+  assert.match(t, /fixed by the builder, not re-reviewed/)
+  assert.match(t, /`verdict: pass` when every item under `## Findings` is now marked fixed \(` → fixed`\)/)
+  assert.ok(!fs.existsSync(path.resolve(import.meta.dirname, '../templates/confirm-brief.md')), 'the confirm brief is gone with its step')
 })
 
 test('the reviewer is told to flag public names the intent does not list (shop_app 2026-10-27)', () => {

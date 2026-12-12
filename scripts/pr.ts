@@ -102,6 +102,10 @@ export function cmdPr(args: Args): void {
   if (/^\s*[-*] .*→ fixed\b/m.test(section(read(path.join(CHANGES, slug, 'review.md')), 'Findings')) && !exists(path.join(CHANGES, slug, 'amendments.md'))) fail(`not shipping: review.md has fixed findings but ${slug} has no amendments.md; write it: one "- A<n> (B<n>): what now behaves differently, and why" line per fix that changed documented behaviour, or "none" under ## Amendments`)
   const missing = draft ? [] : untestedAcs(slug, loadConfig().registry.paths)
   if (missing.length) fail(`not shipping: no test names these acceptance criteria (name each test after its AC, e.g. test_ac_1_2_..., or put the id in the test title):\n${missing.map(m => `  ${m}`).join('\n')}`)
+  // Whatever the user staged outside this change would ride into the commit: refuse before any side effect.
+  const strangers = (git(['diff', '--cached', '--name-only']) ?? '').split('\n').map(f => f.trim()).filter(f => f && !ships(slug)(f))
+  if (strangers.length) fail(`not shipping: staged file(s) outside ${slug}: ${strangers.join(', ')}; unstage them (git restore --staged <file>) or commit them on their own`)
+  const wasActive = activeSlug()
   if (head !== branch) {
     if (git(['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`]) !== null) fail(`not shipping: branch ${branch} already exists; check it out first`)
     if (git(['checkout', '-b', branch]) === null) fail(`could not create branch ${branch}`)
@@ -153,7 +157,7 @@ export function cmdPr(args: Args): void {
   if (leaked) { if (followUp) fs.writeFileSync(prMd, prMdBefore); undo(false); fail(`not shipping a draft: secrets in ${leaked}`) }
   if (git(['add', '--', ...files]) === null) { undo(false); fail('git add failed') }
   // verify judged this tree with waivers applied: the git hooks would only run the same checks again.
-  if (git(['commit', '-q', '--no-verify', '-m', message]) === null) { undo(false); fail('git commit failed') }
+  if (git(['commit', '-q', '--no-verify', '-m', message, '--', ...files]) === null) { undo(false); fail('git commit failed') }
   // The review's fix wave re-activates the change so the hooks guard it; its follow-up ends it. Another active change stays.
   if (!followUp || activeSlug() === slug) setActive(null)
   const aRows = agentRows(slug)
@@ -164,7 +168,7 @@ export function cmdPr(args: Args): void {
   const next = readyAfter(slug)
   if (!remote) return out(`pr ${slug}: committed on ${branch}${followUp ? ' (follow-up)' : ''}; no origin remote, local only. Next: merge ${branch} into ${trunkName()}${next[0] ? `, then ${next[0]}` : ''}`)
   const retry = `gh pr create --title ${JSON.stringify(title)} --body-file .rig/changes/${slug}/pr-body.md`
-  if (git(['push', '--no-verify', '-u', 'origin', branch]) === null) { undo(true); fail(`git push failed; ${followUp ? `the follow-up is committed on ${branch}: push it` : 'nothing was kept: fix the remote and rerun pr'}`) }
+  if (git(['push', '--no-verify', '-u', 'origin', branch]) === null) { undo(true); setActive(wasActive); fail(`git push failed; ${followUp ? `the follow-up is committed on ${branch}: push it` : 'nothing was kept: fix the remote and rerun pr'}`) }
   if (followUp) return out(`pr ${slug}: follow-up pushed to ${branch}`)
   const url = openPr(slug, branch, title, draft)
   if (!url) fail(`pushed ${branch} but gh pr create printed no PR url: run ${retry}`)

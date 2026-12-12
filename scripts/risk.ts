@@ -28,10 +28,13 @@ type RiskInput = { files: string[]; lines: number; slugs: string[]; read: (slug:
 const TWO = 'two reviewers, one a code owner, recommended; enforce it in branch protection'
 const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
 
-// A finding is open until the confirm pass closes it (` → fixed (confirmed)`): a bare ` → fixed` is the builder's own claim.
-export function reviewSignals(review: string): { open: number; dismissed: number; unverifiable: number } {
+// A finding is open until it is marked fixed. A bare ` → fixed` is the builder's own claim, re-checked by `S verify` but by no reviewer, so it is
+// counted apart for CI's ai-review or the person; ` → fixed (confirmed)` is a fix a reviewer re-checked (older records, and the chart's confirm pass).
+export function reviewSignals(review: string): { open: number; claimed: number; dismissed: number; unverifiable: number } {
+  const findings = bullets(section(review, 'Findings'))
   return {
-    open: bullets(section(review, 'Findings')).filter(l => !/→\s*fixed \(confirmed\)\s*$/.test(l)).length,
+    open: findings.filter(l => !/→\s*fixed(\s*\(confirmed\))?\s*$/.test(l)).length,
+    claimed: findings.filter(l => /→\s*fixed\s*$/.test(l)).length,
     dismissed: bullets(section(review, 'Dismissed')).length,
     unverifiable: bullets(section(review, 'Unverifiable')).length,
   }
@@ -51,7 +54,7 @@ export function assessRisk(i: RiskInput): Risk {
     ...i.access.filter(a => i.slugs.includes(a.intent)).map(a => `access: ${a.intent} builds "${a.action}"`),
   ]
   const reviews = i.slugs.map(s => i.read(s, 'review.md'))
-  const sig = reviews.map(reviewSignals).reduce((a, b) => ({ open: a.open + b.open, dismissed: a.dismissed + b.dismissed, unverifiable: a.unverifiable + b.unverifiable }), { open: 0, dismissed: 0, unverifiable: 0 })
+  const sig = reviews.map(reviewSignals).reduce((a, b) => ({ open: a.open + b.open, claimed: a.claimed + b.claimed, dismissed: a.dismissed + b.dismissed, unverifiable: a.unverifiable + b.unverifiable }), { open: 0, claimed: 0, dismissed: 0, unverifiable: 0 })
   const oneWay = i.slugs.some(s => bullets(section(i.read(s, 'plan.md'), 'Contracts')).length > 0) || i.files.some(f => matchesAny(fold(f), i.contractGlobs.map(fold)))
   // preReview: the tier that decides which reviewers to launch, so the signals only a review can produce are left out.
   const reviewed = !i.preReview
@@ -60,6 +63,7 @@ export function assessRisk(i: RiskInput): Risk {
     i.slugs.length ? '' : 'no change record',
     reviewed && reviews.some(r => !r.trim()) ? 'no review.md: the change was not reviewed' : '',
     reviewed && sig.open ? count(sig.open, 'finding still open', 'findings still open') : '',
+    reviewed && sig.claimed ? count(sig.claimed, 'finding fixed by the builder, not re-reviewed', 'findings fixed by the builder, not re-reviewed') : '',
     reviewed && sig.dismissed ? count(sig.dismissed, 'finding dismissed by the builder', 'findings dismissed by the builder') : '',
     reviewed && sig.unverifiable ? count(sig.unverifiable, 'item the reviewer could not verify', 'items the reviewer could not verify') : '',
     i.lines > i.risk.maxLines ? `diff of ${i.lines} lines is over risk.maxLines (${i.risk.maxLines})` : '',
