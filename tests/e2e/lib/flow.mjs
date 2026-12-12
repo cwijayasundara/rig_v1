@@ -2,6 +2,28 @@
 // approves; the model builds test-first, verifies and opens the PR. afterApprove lets a phase probe the gate before the build.
 export const ANSWER_ROUNDS = 2
 
+// The shipped default (gates.plan false): one /rig:start session chains start, plan, build, test and pr. A session that stops early
+// (open questions, a stalled build) gets up to LOOP_CONTINUATIONS more; no one approves a plan.
+export const LOOP_CONTINUATIONS = 2
+
+export async function runLoop(sb, phase, driver) {
+  const slug = await driver.begin()
+  const status = () => (JSON.parse(sb.sdlc(['status', '--json']).stdout).changes ?? []).find(c => c.slug === slug)?.status
+  const hasOpen = () => {
+    const sec = /^## Open questions\n([\s\S]*?)(?=^## |$(?![\s\S]))/m.exec(sb.read?.(`.rig/changes/${slug}/spec.md`) ?? '')?.[1] ?? ''
+    return sec.split('\n').map(l => l.replace(/^\s*[-*]\s*/, '').trim()).some(l => l && l.toLowerCase() !== 'none')
+  }
+  let continued = 0
+  while (status() !== 'review' && continued < LOOP_CONTINUATIONS) {
+    await driver.cont(slug, hasOpen())
+    continued++
+  }
+  const last = status()
+  if (last !== 'review') throw new Error(`loop: ${slug} stopped at ${last} after ${LOOP_CONTINUATIONS} continuations`)
+  if (driver.sessions) sb.commitAll('chore: session leftovers')
+  return { slug, continued }
+}
+
 export async function runChange(sb, phase, driver, { afterApprove } = {}) {
   const slug = await driver.begin()
   await driver.plan(slug)

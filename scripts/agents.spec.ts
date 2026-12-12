@@ -92,3 +92,11 @@ test('parallel launches at four rows: exactly one passes (the check and the reco
   assert.equal(outs.filter(o => !/deny/.test(o)).length, 1, outs.join('|'))
   assert.equal(rows(repo).length, LAUNCH_BUDGET)
 })
+
+// R6 (2026-12-09 unhobbling design): the budget is shown before it is hit, not learned from a refusal.
+test('the session context shows the launches used against the budget for the active change', () => {
+  const repo = active()
+  launch(repo, 't1'); launch(repo, 't2')
+  const ctx = JSON.parse(hook(repo, 'session-start', { session_id: 's1' }).stdout).hookSpecificOutput.additionalContext
+  assert.match(ctx, new RegExp(`Agent launches: 2 of ${LAUNCH_BUDGET} for this change`))
+})

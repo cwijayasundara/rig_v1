@@ -58,7 +58,7 @@ test('init --full prints an inventory that matches what is on disk: skills, agen
   const registry = JSON.parse(fs.readFileSync(path.join(repo, '.rig/sensors.json'), 'utf8')) as { sensors: { id: string }[] }
   assert.equal(count('sensors'), registry.sensors.length + 10, 'command sensors plus the ten built in')
   assert.match(stdout, /skills +\d+  \.claude\/commands\/rig\/<name>\.md \(typed \/rig:<name>\): [^\n]*\bstart\b/)
-  assert.match(stdout, /agents +2  \.claude\/agents\/: rig-architect\.md, rig-evaluator\.md/)
+  assert.match(stdout, /agents +1  \.claude\/agents\/: rig-evaluator\.md/)
   assert.match(stdout, /hooks +\d+  \.claude\/settings\.json: [^\n]*Stop[^\n]*git hooks in \.rig\/githooks\/: commit-msg, pre-commit, pre-push/)
   assert.match(stdout, /sensors +\d+  \.rig\/sensors\.json, \d+ command sensor\(s\): [^\n]*\bunit\b[^\n]*10 built in \(\.rig\/bin\/sensors\.ts\): secrets/)
 })

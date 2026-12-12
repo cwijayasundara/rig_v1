@@ -4,9 +4,7 @@ updated: <YYYY-MM-DD>
 ---
 # Sprint <N> implementation plan
 
-<!-- The architect writes this at chart time, beside the intents. A team lead reads it to hand intents to engineers; each engineer reads their
-intents' sections to build them, and /rig:plan starts from that section. Plans hold files, interfaces and tests, never code bodies. The build
-order itself (waves, graphs, who owns what) is plan.md, generated from the intents: do not repeat it here. At most 40 lines per intent. -->
+<!-- The chart session writes this beside the intents. /rig:plan starts from an intent's section. Plans hold files, interfaces and tests, never code bodies. The build order is plan.md, generated: do not repeat it here. At most 40 lines per intent. -->
 
 **Goal:** <!-- what the sprint ships, in one sentence, from the PRD -->
 

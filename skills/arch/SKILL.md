@@ -9,11 +9,11 @@ allowed-tools: Bash(node --disable-warning=ExperimentalWarning ${CLAUDE_PLUGIN_R
 
 Layers are the dependency direction the team intends. Nothing is enforced until a person approves the block, and you cannot approve it.
 
-1. **Facts.** Run `sdlc.ts arch propose`. It lists the source directories and every import already between them, as a draft `rig-layers` block in which all observed imports are allowed. The draft records what the code does today, not what it should do.
-2. **Judge each edge.** For every `allow A -> B` line decide with the person whether A importing B is intended. Read `.rig/product/architecture.md` and the code for the reason. Ask with one `AskUserQuestion` batch (at most 4 questions) for the edges you cannot judge; never keep an edge only because the code has it. Remove the mistakes. Add `forbid <layer> -> <package>` for a framework the layer must not touch, and `example <layer> <path>` pointing at one file that shows the right way, so the violation message can name it.
-3. **Write it.** Put the block under `## Layers` in `.rig/product/architecture.md` (add the heading if it is missing), in a fenced block tagged `rig-layers`. Format: `layer <name> <glob>`, `allow A -> B, C`, `forbid A -> x, y`, `example <layer> <path>`. A layer with no `allow` line may import no other layer. A layer name's last literal directory is its token and must be at least 3 characters and unique.
-4. **Validate.** Run `sdlc.ts arch gen`. Fix every `[layers]` line it prints until it lists the derived rules.
-5. **Hand over.** Tell the person to review the block and run `/rig:approve arch`. Approval writes the generated analyser config under `.rig/gen/` and baselines the violations that exist today, so only new ones block. Editing the block later never loosens an approved rule; it starts a new proposal.
+1. **Facts.** `sdlc.ts arch propose` lists the source directories and every import already between them as a draft `rig-layers` block that allows all observed imports: it records what the code does, not what it should.
+2. **Judge each edge.** For every `allow A -> B` decide with the person whether it is intended: read `.rig/product/architecture.md` and the code, and ask the edges you cannot judge in one `AskUserQuestion` batch. Remove the mistakes; add `forbid <layer> -> <package>` for a framework a layer must not touch and `example <layer> <path>` pointing at one file that shows the right way.
+3. **Write** it under `## Layers` in `.rig/product/architecture.md` in a fenced block tagged `rig-layers`: `layer <name> <glob>`, `allow A -> B, C`, `forbid A -> x, y`, `example <layer> <path>`. A layer with no `allow` line may import no other layer; a layer name's last literal directory is its token (at least 3 characters, unique).
+4. **Validate.** `sdlc.ts arch gen` until no `[layers]` line is printed and it lists the derived rules.
+5. **Hand over.** The person reviews the block and runs `/rig:approve arch`: approval writes the analyser config under `.rig/gen/` and baselines today's violations, so only new ones block. Editing the block later never loosens an approved rule; it starts a new proposal.
 
 With `check`, run `sdlc.ts arch gen` and report the state: not configured, proposed, approved, or the block differs from the approval.
 

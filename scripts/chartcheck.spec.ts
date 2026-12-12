@@ -204,7 +204,7 @@ test('an intent brief holds its design and its failure behaviour, as the applica
   assert.deepEqual([i.failures, i.design], [['B2'], 0])
   const designed = parseIntent('d', intent('d').replace('## Interfaces', '## Design\n| Part | Responsibility | Must not |\n|---|---|---|\n| Api | maps HTTP | call the store |\n| Store | keeps stock | know HTTP |\n\n## Interfaces'))
   assert.equal(designed.design, 2)
-  assert.match(at('agents/architect.md'), /## Design[\s\S]*### Failure behaviour/)
+  assert.match(at('templates/architect-guide.md'), /## Design[\s\S]*### Failure behaviour/)
   assert.match(at('skills/plan/SKILL.md'), /cite[^.]*## Design/i)
 })
 
@@ -234,10 +234,10 @@ test('evaluator documents a chart mode with the seven chart categories', () => {
 })
 
 test('architect fills brief.md and reports open questions instead of settling them in architecture.md', () => {
-  const ar = repoText('agents/architect.md')
+  const ar = repoText('templates/architect-guide.md')
   assert.match(ar, /fill[^\n]*brief\.md/i)
   assert.match(ar, /see the intents/i)
-  assert.match(ar, /Open questions[^.]*(?:reply|return|report)|(?:reply|return|report)[^.]*open questions/i)
+  assert.match(ar, /open question goes in `## Open questions`[^.]*do not settle one only inside `architecture\.md`/i) // P5 2026-12-12: the session writes the questions itself, no agent reply to return them in
 })
 
 const ACCESS = '## Access\n\n| Action | Allowed | Interfaces | Intent |\n|---|---|---|---|\n| delete order | Owner, admin | web, API | order-delete |\n| purge | nobody | api | order-delete |\n\n## Deployment\n'

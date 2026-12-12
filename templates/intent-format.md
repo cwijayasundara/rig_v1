@@ -11,8 +11,7 @@ touches: []
 ---
 # <Intent title>
 
-<!-- owner: who builds it; left empty by the architect, a person fills it in when allocating the sprint (implementation-plan.md suggests lanes). -->
-<!-- One intent is a small piece of work an engineer finishes in 1 to 2 days: code, tests, regression, PR. Bigger? Split it. Every behaviour cites the PRD requirement it serves; an intent no requirement asks for is not written. -->
+<!-- owner: left empty at chart; a person fills it in. One intent is 1 to 2 engineer-days; bigger, split it. Every behaviour cites the PRD requirement it serves. -->
 
 ## Intent
 
@@ -27,7 +26,6 @@ touches: []
 <!-- Only the parts this intent adds or changes, named as in architecture.md, one row each:
 | Part | Responsibility | Must not |
 |---|---|---|
-| StockController | maps HTTP to the stock service | call the store directly |
 -->
 
 ## Interfaces
@@ -40,7 +38,7 @@ touches: []
 
 ### Failure behaviour
 
-<!-- What happens when a dependency is slow, down or returns garbage, or a caller sends too much: each a B-number with exact statuses, headers and numbers, for example "- B4 (NFR-2): a store call that takes over 2 s (the timeout default) answers 503 with Retry-After: 5". With no such case write `none: <reason>` (a bare `none` is reported for a boundary intent). -->
+<!-- What happens on a timeout, a dependency that is down or returns garbage, or a caller that sends too much: each a B-number with exact statuses, headers and numbers. With no such case write `none: <reason>` (a bare `none` is reported for a boundary intent). -->
 
 ## Tests required
 

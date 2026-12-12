@@ -41,7 +41,7 @@ test('applyAblation removes exactly the named component from an installed rig: a
   applyAblation(sb, 'skill:wiki')
   assert.ok(!sb.exists('.claude/commands/rig/wiki.md') && sb.exists('.claude/commands/rig/rule.md'), 'only that skill')
   applyAblation(sb, 'agent:evaluator')
-  assert.ok(!sb.exists('.claude/agents/rig-evaluator.md') && sb.exists('.claude/agents/rig-architect.md'))
+  assert.ok(!sb.exists('.claude/agents/rig-evaluator.md') && !sb.exists('.claude/agents/rig-architect.md')) // P5 2026-12-12: the evaluator is the only agent
   applyAblation(sb, 'hook:Stop')
   const after = Object.keys(JSON.parse(sb.read('.claude/settings.json')).hooks ?? {})
   assert.deepEqual(after, hooksBefore.filter(h => h !== 'Stop'))

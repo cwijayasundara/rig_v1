@@ -14,7 +14,7 @@ import { totals } from '../tests/e2e/assert/process.mjs'
 import { resultsAllowed, nextRunAllowed, EVAL_ALLOW, arg, readJsonl } from './lib/cli.mjs'
 
 const FX = path.resolve(import.meta.dirname, '../tests/e2e/fixtures/journeys')
-export const PROMPT = '/rig:app journeys-shop. The person confirms these three journeys, so do not ask: (1) a shopper sees the two products at GET /products; (2) a shopper adds 2 of TEA-001 with POST /cart; (3) POST /checkout then totals 900 cents. The app starts with `npm start` and prints `listening on <port>`. Write the app definition, the driver and the feature map, run the driver with `app run`, then stop for the person to approve it. In this unattended session run each command as its own Bash call (no cd, pipes, redirects, && or ;).'
+export const PROMPT = '/rig:app journeys-shop. The person confirms these three journeys, so do not ask: (1) a shopper sees the two products at GET /products; (2) a shopper adds 2 of TEA-001 with POST /cart; (3) POST /checkout then totals 900 cents. The app starts with `npm start` and prints `listening on <port>`. Write the app definition, the driver and the feature map, run the driver with `app run`, then stop for the person to approve it.'
 export const BREAKS = {
   'body-ignored': { file: 'src/server.js', from: 'body: raw ? JSON.parse(raw) : {}', to: 'body: {}', unitStaysGreen: true },
   'total-off-by-one': { file: 'src/shop.js', from: 'n + qty * PRODUCTS.find(x => x.sku === sku).priceCents', to: 'n + qty * PRODUCTS.find(x => x.sku === sku).priceCents + 1', unitStaysGreen: false },

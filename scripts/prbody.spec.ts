@@ -173,6 +173,10 @@ test('the evidence names behaviours that cite a proposed ledger row or carry the
   assert.match(note(spec2, requirements), /Rests on values nobody at the client said: B2 \(cites AC-1\.2\), B3 \(marked\)\. Ask the owner/)
   assert.doesNotMatch(note(spec2, requirements.replace(', proposed', '')), /B2 \(cites/)
   assert.match(note(spec2.replace('(proposed at chart)', '(proposed at start)'), requirements), /B3 \(marked\)/, 'an answer the agent took at start, with no person asked, is listed for the PR reviewer')
+  const free = spec + '\n## Decisions\n- refunds of a cancelled order return 409 (proposed at start)\n- a person chose this\n'
+  const b = note(free, undefined)
+  assert.match(b, /answered at start, with no person asked[^\n]*\n- refunds of a cancelled order return 409 \(proposed at start\)/, 'a free-text change with no requirements still lists its start answers')
+  assert.doesNotMatch(b, /a person chose this/)
   assert.doesNotMatch(note(spec), /Rests on/)
   assert.doesNotMatch(note(spec, requirements), /Rests on/)
 })

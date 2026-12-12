@@ -13,14 +13,14 @@ const fd = (file: string, added: string[], removed: string[]): FileDiff => ({ fi
 
 test('the plan skill has the planner find and list the existing tests a change makes wrong', () => {
   const plan = skill('plan')
-  assert.match(plan, /Search the existing tests[\s\S]*every existing test whose expectation this change makes wrong/)
+  assert.match(plan, /Grep every test directory[\s\S]*every existing test whose expectation it makes wrong/)
   assert.match(plan, /deleting or weakening an assertion is not/)
 })
 
 test('the build skill updates a listed test to the new expectation and runs the whole suite', () => {
   const build = skill('build')
   assert.match(build, /listed test (?:that pins|pinning) behaviour this change alters is updated to the new expectation/)
-  assert.match(build, /never an assertion removed or loosened/)
+  assert.match(build, /an assertion is never removed or loosened/)
   assert.match(build, /run the whole suite before `\/rig:test`/)
 })
 

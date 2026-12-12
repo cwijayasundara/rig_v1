@@ -6,10 +6,7 @@ owner: <product owner>
 ---
 # PRD: <product>, sprint <N>
 
-<!-- Written for a coding agent. Prose is welcome in Context, Goals and Scenarios; every rule goes in Functional requirements,
-Data rules or Non-functional requirements as its own numbered line with exact values, because rig traces those lines, one by
-one, to intents, tests and the code review, and nothing else. A PRD in another shape is converted into this one by /rig:chart,
-and a person approves the conversion. Ids are stable across sprints. `node <rig>/scripts/sdlc.ts prd check <N>` checks it. -->
+<!-- Prose is welcome in Context, Goals and Scenarios; every rule goes in Functional requirements, Data rules or Non-functional requirements as its own numbered line with exact values: rig traces those lines to intents, tests and the code review, and nothing else. A PRD in another shape is converted into this one by /rig:chart. Ids are stable across sprints. `node <rig>/scripts/sdlc.ts prd check <N>` checks it. -->
 
 ## Context and problem
 
@@ -38,15 +35,7 @@ Priority: must
 
 <!-- One `### FR-n` per capability. Only `Need:`, `Priority:` (must | should | could), `Depends on:` and criteria go under it.
 A criterion is one line, `- AC-n.m: WHEN <trigger> THE SYSTEM SHALL <response>` or `- AC-n.m: Given <state>, when <action>,
-then <result>`, with exact numbers, statuses, error names and messages. Errors are criteria of their FR. Worked example:
-
-### FR-2: Add the same item twice
-
-Need: adding a sku already in the cart grows that line instead of adding a second one.
-Priority: must
-
-- AC-2.1: Given a cart holding coffee with quantity 2, when add("coffee", "Coffee beans", 3) is called, then the cart holds one coffee line with quantity 5
-- AC-2.2: WHEN add is called with a quantity that is not an integer or is below 1 THE SYSTEM SHALL raise ValidationError and leave the cart unchanged
+then <result>`, with exact numbers, statuses, error names and messages. Errors are criteria of their FR.
 -->
 
 ## Data rules

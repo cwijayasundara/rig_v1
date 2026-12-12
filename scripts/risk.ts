@@ -145,11 +145,11 @@ export function cmdWeight(args: Args): void {
   out(args.opt.json ? JSON.stringify(w) : [`weight: ${w.weight}`, ...w.reasons.map(x => `- ${x}`)].join('\n'))
 }
 
-// The model pair for a change (proposal 2026-11-14 D1): scripts decide, models only report. A light change that outgrew its plan (tier >= 1 after the diff) is evaluated on the full evaluator; the security pass is always on it.
+// The model pair for a change (proposal 2026-11-14 D1): scripts decide, models only report. A light change that outgrew its plan (tier 2 after the diff) is evaluated on the full evaluator; tier 1 keeps the light one (the 2026-12-12 eval: an Opus review of tier-1 changes was about half a Haiku run's cost and caught none of its misses); the security pass is always on it.
 export type Pair = { weight: 'light' | 'full'; build: string; evaluate: string; security: string; fallback: string | null; reasons: string[] }
 export function modelPair(weight: 'light' | 'full', tier: 0 | 1 | 2 | null, models: Registry['models']): Pair {
   const p = models[weight]
-  const grew = weight === 'light' && tier !== null && tier >= 1
+  const grew = weight === 'light' && tier === 2
   return { weight, build: p.build, evaluate: grew ? models.full.evaluate : p.evaluate, security: models.full.evaluate, fallback: weight === 'light' ? models.full.build : null, reasons: grew ? [`tier ${tier} after the diff: the change outgrew its light plan`] : [] }
 }
 export function cmdModels(args: Args): void {

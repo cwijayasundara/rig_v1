@@ -57,13 +57,22 @@ export function liveDriver(sb, phase, { sessions }) {
   return {
     sessions: sessions.sessions,
     async begin() {
+      const status = () => JSON.parse(sb.sdlc(['status', '--json']).stdout)
+      const before = new Set((status().changes ?? []).map(c => c.slug))
+      // The shipped chain can run start through pr in one turn and leave no change active: a change that is new since this
+      // phase began counts as created (the 2026-12-12 eval: Sonnet shipped round-half-up-prices in S16-start, and the driver
+      // took it for a stall and spent two continuations on it).
+      const active = () => { const s = status(); return s.active ?? (s.changes ?? []).map(c => c.slug).find(x => !before.has(x)) ?? null }
       sessions.run(`${phase.id}-start`, phase.prompt)
-      const active = () => JSON.parse(sb.sdlc(['status', '--json']).stdout).active
       // /rig:start can end its turn while a scout is still running. Continue the same conversation, but with the skill invocation itself:
       // the skill's allowed-tools are what let the model run sdlc.ts, and a plain-text "continue" is denied (`sdlc.ts new` needs approval).
       for (let i = 0; i < 2 && !active(); i++) sessions.run(`${phase.id}-start-cont${i + 1}`, phase.prompt, { cont: true })
       if (!active()) throw new Error(`${phase.id}: /rig:start created no change after 2 continuations`)
       return active()
+    },
+    // The loop arm's continuation: the person answers open questions, or says carry on.
+    async cont(slug, open) {
+      sessions.run(`${phase.id}-cont`, open ? `/rig:start ${slug}. The person answers your open questions: for each one take the option you recommend, record it under ## Decisions, set ## Open questions to none, then carry on through the plan, build, test and pr in this turn.` : `/rig:build ${slug}. Continue from where it stopped until the PR is open.`, { cont: true })
     },
     async plan(slug) {
       // /rig:start carries on into the plan in the same turn when it can; a person does not type /rig:plan over a plan that is written and reviewed.

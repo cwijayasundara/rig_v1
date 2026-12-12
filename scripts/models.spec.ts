@@ -16,8 +16,9 @@ test('defaults: generators run on sonnet, the evaluator on opus', () => {
   assert.deepEqual(defaultRegistry().models, { build: 'sonnet', evaluate: 'opus', design: 'sonnet', light: { build: 'haiku', evaluate: 'sonnet' }, full: { build: 'sonnet', evaluate: 'opus' } })
 })
 
-test('architect frontmatter is sonnet and evaluator is opus', () => {
-  assert.equal(frontModel('agents/architect.md'), 'sonnet')
+// P5 2026-12-12: no architect agent; the chart session writes on the build model.
+test('evaluator is opus and no architect agent exists', () => {
+  assert.ok(!fs.existsSync(path.join(ROOT, 'agents/architect.md')))
   assert.equal(frontModel('agents/evaluator.md'), 'opus')
 })
 
@@ -40,13 +41,11 @@ test('a full change builds on sonnet and evaluates on opus, with no fallback', (
   assert.equal(p.build, 'sonnet'); assert.equal(p.evaluate, 'opus'); assert.equal(p.fallback, null)
 })
 
-test('a light change whose diff reaches tier 1 or 2 evaluates on the full evaluator', () => {
-  for (const t of [1, 2] as const) {
-    const p = modelPair('light', t, m)
-    assert.equal(p.evaluate, 'opus'); assert.equal(p.security, 'opus')
-    assert.ok(p.reasons.some(r => r.includes(`tier ${t} after the diff`)))
-  }
-  assert.equal(modelPair('light', 0, m).evaluate, 'sonnet')
+test('a light change whose diff reaches tier 2 evaluates on the full evaluator; tier 1 keeps the light one', () => {
+  const p = modelPair('light', 2, m)
+  assert.equal(p.evaluate, 'opus'); assert.equal(p.security, 'opus')
+  assert.ok(p.reasons.some(r => r.includes('tier 2 after the diff')))
+  for (const t of [0, 1] as const) { assert.equal(modelPair('light', t, m).evaluate, 'sonnet'); assert.deepEqual(modelPair('light', t, m).reasons, []) }
 })
 
 test('a pair keeps its default for a side left out, and a non-object pair names itself in the error', () => {

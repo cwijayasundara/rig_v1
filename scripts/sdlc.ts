@@ -28,7 +28,7 @@ import { declareStack } from './stackinit.ts'
 import { cmdSync } from './sync.ts'
 import { cmdWiki } from './wiki.ts'; import { cmdDream } from './dream.ts'
 import { cmdLearn } from './learn.ts'
-import { cmdReport } from './report.ts'
+import { cmdReport, cmdProblem } from './report.ts'
 import { cmdArch, layerState, layerStateText } from './arch.ts'
 import { cmdQueue, conflictsFor } from './queue.ts'
 import { intentScope } from './scope.ts'
@@ -93,8 +93,8 @@ function cmdInit(args: Args): void {
   out(me ? `approvals and waivers are recorded as "${me}" (git user.name); change it with: git config user.name "<name>"` : 'no user name found: set one with `git config user.name "<name>"` so approvals say who approved')
 }
 
-// Tells /rig:start whether the charted intent leaves anything to ask (F2 of the 2026-10-29 feedback proposal).
-const settledLine = (slug: string): string => { const s = intentSettled(slug); return `${s.settled ? `settled: yes (the intent answers everything ${skillRef('start')} would ask)` : `settled: no (${s.why.join('; ')})`}\nasks: ${loadConfig().registry.gates.plan ? `a person answers what is open, and approves the plan with ${skillRef('approve')} ${slug}` : 'none (the PR is the one human review: take your recommended answer to each, marked (proposed at start))'}` }
+// Tells /rig:start whether the charted intent leaves anything to ask (F2 of the 2026-10-29 feedback proposal); the asks line goes to every change (2026-12-12 eval: free-text changes stopped at start on open questions).
+const asksLine = (slug: string): string => `asks: ${loadConfig().registry.gates.plan ? `a person answers what is open, and approves the plan with ${skillRef('approve')} ${slug}` : 'none (the PR is the one human review: take your recommended answer to each, marked (proposed at start))'}`; const settledLine = (slug: string): string => { const s = intentSettled(slug); return `${s.settled ? `settled: yes (the intent answers everything ${skillRef('start')} would ask)` : `settled: no (${s.why.join('; ')})`}\n${asksLine(slug)}` }
 
 function cmdNew(args: Args): void {
   const slug = args.pos[0] ?? ''
@@ -127,7 +127,7 @@ function cmdNew(args: Args): void {
     fs.writeFileSync(file, read(file).replace('\n---\n# ', `\nfrom-diff: ${captured.base}\n---\n# `))
     fs.writeFileSync(path.join(changeDir(slug), 'spec.md'), `# Spec: ${title}\n\n## Behaviours\n\n## Blast radius\n${[...new Set(captured.diffs.flatMap(d => (d.from ? [d.from, d.file] : [d.file])))].map(f => `- ${f.replace(/ /g, '?')}`).join('\n')}\n\n## Out of scope\n\n## Open questions\nnone\n`)
   }
-  out(`created .rig/changes/${slug}/intent.md (type ${type}); ${slug} is the active change${intent ? `; spec.md starts with the ${intent.behaviours.length} behaviour(s) of the intent` : ''}${reqs ? `; requirements.md holds the PRD rows it cites` : ''}${intent ? `\n${settledLine(slug)}` : ''}`)
+  out(`created .rig/changes/${slug}/intent.md (type ${type}); ${slug} is the active change${intent ? `; spec.md starts with the ${intent.behaviours.length} behaviour(s) of the intent` : ''}${reqs ? `; requirements.md holds the PRD rows it cites` : ''}\n${intent ? settledLine(slug) : asksLine(slug)}`)
   if (captured) out([`captured ${captured.diffs.length} file(s) changed since ${captured.base.slice(0, 7)} (spec.md's blast radius starts with them):`, ...captured.diffs.map(d => `  ${d.file} +${d.added.length} -${d.removed.length}`), ...(captured.warning ? [`WARNING: ${captured.warning}`] : [])].join('\n'))
 }
 
@@ -154,7 +154,7 @@ function cmdActivate(args: Args): void {
   const slug = checkSlug(args.pos[0] ?? '')
   if (!exists(changeDir(slug))) fail(`no such change: ${slug}`)
   setActive(slug)
-  out(`active change: ${slug}${intentOf(slug) ? `\n${settledLine(slug)}` : ''}`)
+  out(`active change: ${slug}\n${intentOf(slug) ? settledLine(slug) : asksLine(slug)}`)
 }
 
 const notInitialised = (json: boolean): void => out(json ? JSON.stringify({ initialised: false }) : `rig not initialised here: run ${skillRef('init')}`)
@@ -469,7 +469,7 @@ const COMMANDS: Record<string, (args: Args) => void> = {
   sensors: () => cmdSensors(),
   wiki: args => cmdWiki(args), dream: args => cmdDream(args),
   learn: args => cmdLearn(args),
-  report: cmdReport,
+  report: cmdReport, problem: cmdProblem,
   arch: cmdArch,
   queue: cmdQueue,
   app: args => (args.pos[0] === 'diff' ? cmdAppDiff(args) : cmdApp(args)),

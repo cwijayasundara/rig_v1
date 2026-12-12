@@ -50,6 +50,18 @@ test('begin(): when /rig:start ends before creating a change, it continues with 
   assert.deepEqual(prompts.map(p => p.cont), [false, true, true])
 })
 
+test('begin(): a change that /rig:start created and carried through to pr in one turn counts as created, with no continuation', async () => {
+  const prompts = []
+  const sb = {
+    run: (cmd, args) => { prompts.push(args[1]); return { status: 0, stdout: result(0.1), stderr: '' } },
+    sdlc: () => ({ status: 0, stdout: JSON.stringify({ active: null, changes: prompts.length ? [{ slug: 'old', status: 'review' }, { slug: 'new', status: 'review' }] : [{ slug: 'old', status: 'review' }] }), stderr: '' }),
+  }
+  const sessions = createSessions({ sb, out: out(), capUsd: 6 })
+  const slug = await liveDriver(sb, { id: 'PX', prompt: '/rig:start do the thing' }, { sessions }).begin()
+  assert.equal(slug, 'new')
+  assert.equal(prompts.length, 1)
+})
+
 import { PLUGIN } from '../lib/sandbox.mjs'
 
 test('headless sessions carry the template allow rules and env on --settings: -p never trusts the workspace, so the same rules in .claude/settings.json are ignored', () => {

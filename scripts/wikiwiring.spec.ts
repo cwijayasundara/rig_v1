@@ -9,7 +9,7 @@ const at = (rel: string): string => fs.readFileSync(path.resolve(import.meta.dir
 
 test('the init skill runs `wiki init` for an existing codebase and names the next command without waiting', () => {
   const skill = at('skills/init/SKILL.md')
-  assert.match(skill, /sdlc\.ts wiki init/)
+  assert.match(skill, /\bS wiki init/)
   assert.match(skill, /wiki build/)
 })
 

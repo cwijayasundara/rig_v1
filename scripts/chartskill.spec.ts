@@ -17,9 +17,13 @@ test('chart skill: the draft is converted only when a path is given, and a missi
   assert.match(skill, /no path[^\n]*stop/i)
 })
 
-test('the QA format and the evaluator carry the one-plain-command rule (14 denied compound commands in one chart, rig_v1_test 2026-11-23)', () => {
-  assert.match(fs.readFileSync(path.resolve(import.meta.dirname, '../templates/testplan-format.md'), 'utf8'), /one plain command per Bash call\. No cd, pipe, &&, loop, heredoc or script/)
-  assert.match(fs.readFileSync(path.resolve(import.meta.dirname, '../agents/evaluator.md'), 'utf8'), /one plain command per call: no `cd`, pipe, `&&`, loop or heredoc/)
+// The 2026-11-23 denials (14 compound commands in one chart) are now met by the template's read-only allow rules (P4, 2026-12-12), not prose.
+test('the QA format and the evaluator set no one-plain-command rule; the template allows the read-only forms they use', () => {
+  assert.doesNotMatch(fs.readFileSync(path.resolve(import.meta.dirname, '../templates/testplan-format.md'), 'utf8'), /plain command/)
+  assert.doesNotMatch(fs.readFileSync(path.resolve(import.meta.dirname, '../agents/evaluator.md'), 'utf8'), /plain command/)
+  const allow: string[] = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../templates/settings.json'), 'utf8')).permissions.allow
+  for (const r of ['Bash(git diff *)', 'Bash(git log *)', 'Bash(cat *)', 'Bash(rg *)']) assert.ok(allow.includes(r), r)
+  for (const r of ['Bash(node *)', 'Bash(npm *)', 'Bash(git *)', 'Bash(rm *)']) assert.ok(!allow.includes(r), `${r} runs arbitrary code or writes`)
 })
 
 test('chart skill: a reopened finding gets one more fix and confirm, so a clean PRD does not end at a waiver (rig_v1_test 2026-11-23: 2 of 9 reopened)', () => {
@@ -44,10 +48,10 @@ test('testplan format: a case about how a value is written keeps raw request bod
   assert.match(tpl('agents/evaluator.md'), /data that cannot hold the spelling its case tests/)
 })
 test('architect: a read path with every write, a test file per intent, citations follow a move, none with a reason', () => {
-  const a = tpl('agents/architect.md')
+  const a = tpl('templates/architect-guide.md')
   assert.match(a, /\*\*A read path with every write\.\*\*[^\n]*owns that read path[^\n]*or depends on the intent that does, never an intent built later/)
   assert.match(a, /\*\*A test file per intent\.\*\*[^\n]*`tests\/test_<slug>\.py`[^\n]*a shared file forces both into one lane/)
-  assert.match(a, /\*\*Citations follow a move\.\*\*[^\n]*search the other intents, `implementation-plan\.md`[^\n]*before you reply/)
+  assert.match(a, /\*\*Citations follow a move\.\*\*[^\n]*search the other intents, `implementation-plan\.md`[^\n]*correct every citation/)
   assert.match(a, /writes `none: <reason>` under `### Failure behaviour`/)
   assert.match(tpl('templates/intent-format.md'), /write `none: <reason>`/)
 })
@@ -84,8 +88,8 @@ test('chart skill: asks the person for the technology and the NFRs the PRD lacks
 
 // The first live run of `/rig-chart 1` found four PRD gaps only after the architect ran, kept the answers out of the PRD, ended at
 // "Next: /rig:testplan" and had no independent review (design 2026-10-18-chart-one-turn-and-reviewer).
-test('chart skill: runs gap pass, architect, QA and review before one commit', () => {
-  for (const w of ['confirmed at chart', 'proposed at chart', 'prd proposed', 'chart-review.md', 'rig:evaluator', 'general-purpose', 'sonnet']) assert.ok(skill.includes(w), w)
+test('chart skill: runs gap pass, chart files, QA and review before one commit', () => {
+  for (const w of ['confirmed at chart', 'proposed at chart', 'prd proposed', 'chart-review.md', 'rig:evaluator']) assert.ok(skill.includes(w), w)
   assert.ok(skill.indexOf('chart-review.md') < skill.lastIndexOf('git commit'), 'the commit comes after the review')
   assert.equal(skill.match(/git commit/g)?.length, 3, 'the allowed-tools grant, the base commit of init output and the one chart commit')
 })
@@ -112,15 +116,17 @@ test('chart skill: commits init output as the base after asking, instead of stop
   assert.ok(skill.indexOf('git rev-parse --verify HEAD') < skill.indexOf('**Take it as given.**'), 'checked before the PRD is copied')
 })
 
-test('chart skill: names the QA agent model by alias and never launches the architect with a model override', () => {
-  assert.match(skill, /model `?sonnet`?/)
+// P5 2026-12-12: the chart session writes everything itself; the one agent, rig:evaluator, takes no model override and no sonnet agent is launched.
+test('chart skill: launches only rig:evaluator, with no model override, and names no model id', () => {
+  assert.match(skill, /rig:evaluator[^\n]*no model override/)
+  assert.doesNotMatch(skill, /general-purpose|rig:architect|model `?sonnet`?/)
   assert.doesNotMatch(skill, /claude-(?:opus|sonnet|haiku)-\d/)
 })
 
-test('chart step 2 invokes superpowers:brainstorming by name before the architect and fixes the design doc path and ## Intents shape', () => {
+test('chart step 2 invokes superpowers:brainstorming by name before the chart files and fixes the design doc path and ## Intents shape', () => {
   const body = skill.slice(skill.indexOf('\n---\n', 4))
   assert.match(body, /superpowers:brainstorming/)
-  assert.ok(body.indexOf('superpowers:brainstorming') < body.indexOf('rig:architect'))
+  assert.ok(body.indexOf('superpowers:brainstorming') < body.indexOf('**Chart files.**'))
   assert.match(body, /docs\/superpowers\/specs\/<date>-sprint-<N>-design\.md/)
   assert.match(body, /- <slug>: <one-line scope> \(<PRD ids>\)/)
   assert.doesNotMatch(body, /What's the moment you find yourself wishing/, 'the skill names the brainstorm, it does not restate it')
@@ -128,19 +134,18 @@ test('chart step 2 invokes superpowers:brainstorming by name before the architec
 
 // A live run of `/rig-chart 1 @docs/prd/sprint-1-cart-add-remove.md` stopped mid-chart: step 2 said "let the skill run
 // its conversation", so the brainstorm asked one question and ended the turn. The chart approval is the one review.
-test('chart step 2 runs the brainstorm in one AskUserQuestion batch and goes straight on to the architect', () => {
-  const step2 = skill.slice(skill.indexOf('2. **Design.**'), skill.indexOf('**Architect.**'))
-  assert.doesNotMatch(step2, /run its conversation/i)
-  assert.match(step2, /never ask one question at a time/)
-  assert.match(step2, /never present the design in sections for approval/)
-  assert.match(step2, /never ask the person to review the written spec/)
-  assert.match(step2, /one `AskUserQuestion` batch of at most 4 questions/)
-  assert.match(step2, /with none open, skip the question/)
-  assert.match(step2, /go straight on to the architect/)
+// P5 2026-12-12: brainstorming is called only with --ask (its conversation is then the questions); without it the design is written from a short goal-and-done brief.
+test('chart step 2 calls superpowers:brainstorming only with --ask and otherwise writes the design from a short brief', () => {
+  const step2 = skill.slice(skill.indexOf('2. **Design.**'), skill.indexOf('**Chart files.**'))
+  assert.doesNotMatch(step2, /run its conversation|never present the design in sections|never ask the person to review the written spec/i)
+  assert.match(step2, /Without `--ask`, write it here from a short brief: the goal[^\n]*done/)
+  assert.match(step2, /With `--ask`[^\n]*`superpowers:brainstorming`/)
+  assert.doesNotMatch((step2.split('With `--ask`')[0] ?? '').replace(/\(no `superpowers:brainstorming`[^)]*\)/, ''), /superpowers:brainstorming/, 'only --ask calls it')
+  assert.match(step2, /one `AskUserQuestion` batch of at most 4/)
 })
 
-test('the architect brief names the design doc and the design: frontmatter line', () => {
-  const architect = fs.readFileSync(path.resolve(import.meta.dirname, '../agents/architect.md'), 'utf8')
+test('the architect guide names the design doc and the design: frontmatter line', () => {
+  const architect = fs.readFileSync(path.resolve(import.meta.dirname, '../templates/architect-guide.md'), 'utf8')
   assert.match(architect, /design: <repo-relative path>/)
   assert.match(architect, /one intent per line of the design doc's `## Intents`/)
   assert.match(fs.readFileSync(path.resolve(import.meta.dirname, '../templates/architecture-format.md'), 'utf8'), /design: <path or none>/)
@@ -154,7 +159,7 @@ test('the QA brief names the design doc, in the chart skill and in the testplan 
     return text.slice(a, b)
   }
   const chartQa = between(skill, '4. **QA.**', '5. **Review.**')
-  assert.match(chartQa, /the design doc at the path the architect brief names/)
+  assert.match(chartQa, /the design doc named by `design:` in `architecture\.md`/)
   const testplan = fs.readFileSync(path.resolve(import.meta.dirname, '../skills/testplan/SKILL.md'), 'utf8')
   const tpQa = between(testplan, '2. **QA.**', '3. **Check.**')
   assert.match(tpQa, /`<date>-sprint-<N>-design\.md` in the directory of the `design:` path/)
@@ -175,7 +180,7 @@ test('the architect writes ## Access when the PRD has roles, and QA writes an al
 // A live sprint-1 chart fixed layering by replacing "checked by review" with an `ast` test in the architecture, intents and ADR,
 // but the design doc the architect drew from still said "by review". The fix round must keep that doc in step.
 test('chart skill: the fix round updates the design doc lines a fix contradicts', () => {
-  assert.match(skill, /fix round[^\n]*design doc[^\n]*(contradict|out of date|in step)/i)
+  assert.match(skill, /fix[^\n]*also edits those lines of the design doc/i) // P5 pass 2: loosened to the rule, the wording after it was prose
 })
 
 // A live sprint-1 chart wrote import-check cases as "imports only argparse, os, sys, pathlib" and "imports only cart.errors",
@@ -192,16 +197,16 @@ test('testplan format: import checks forbid modules instead of listing "only", a
 test('chart skill: the fix round marks findings fixed and rewrites the verdict, and routes a finding by the files it cites', () => {
   assert.match(skill, /run `S chart finding <N> <numbers> fixed` for what the round fixed/)
   assert.match(skill, /Record each answer: `S chart finding <N> <numbers> confirmed` or `reopened "<why>"` \(it sets `verdict:`\)/)
-  assert.match(skill, /a finding citing files of both goes to both/)
+  assert.doesNotMatch(skill, /goes to both|relaunch only the generator/) // P5 2026-12-12: no generators: the session fixes every finding
 })
 
 const text = (f: string): string => fs.readFileSync(path.resolve(import.meta.dirname, '..', f), 'utf8')
 
 // 2026-10-26 owner: a sprint implementation plan to allocate intents to engineers, and ASCII twins of the architecture's mermaid diagrams.
 test('chart has the architect write implementation-plan.md and ends by naming both sprint plan files', () => {
-  const skill = text('skills/chart/SKILL.md'), architect = text('agents/architect.md')
+  const skill = text('skills/chart/SKILL.md'), architect = text('templates/architect-guide.md')
   assert.match(skill, /implementation-plan-format\.md/)
-  assert.match(skill, /the architect owns intents, `implementation-plan\.md`/)
+  assert.match(skill, /architect-guide\.md/) // P5 2026-12-12: the chart session owns every file; no generator owner is named
   assert.match(skill, /`\.rig\/product\/sprints\/sprint-<N>\/plan\.md` \(build order\) and `\.rig\/product\/sprints\/sprint-<N>\/implementation-plan\.md` \(tasks and lanes\)/)
   assert.match(architect, /one lane per engineer the PRD's `engineers:` gives/)
   assert.match(architect, /Leave `owner:` in the intents empty/)
@@ -245,12 +250,12 @@ test('init points the person to the PRD template', () => {
 })
 
 test('the architect cites ledger ids and keeps every constraint of the rows it cites', () => {
-  const architect = fidelity('agents/architect.md')
+  const architect = fidelity('templates/architect-guide.md')
   assert.match(architect, /requirements\.md/)
   assert.match(architect, /\(FR-4, AC-4\.1\)/)
   assert.match(architect, /\(FR-4, DR-2\)/)
   assert.match(architect, /never\b[^\n]*only\b[^\n]*unique/)
-  assert.match(skill.slice(skill.indexOf('**Architect.**'), skill.indexOf('3. **Check.**')), /requirements\.md/)
+  assert.match(skill.slice(skill.indexOf('**Chart files.**'), skill.indexOf('3. **Check.**')), /requirements\.md/)
   assert.match(fidelity('templates/intent-format.md'), /\(FR-4, AC-4\.1\)/)
 })
 
@@ -271,7 +276,8 @@ test('chart step 5 confirms the fixes once, and only a confirmed fix or a person
 test('the chart reviewer reads the ledger, reports weakened rules and ledger misuse, and has a confirm mode', () => {
   const evaluator = fidelity('agents/evaluator.md')
   assert.match(evaluator, /requirements\.md/)
-  assert.match(evaluator, /\*\*weakened:\*\*[^\n]*starting at 1/)
+  // P5 pass 2: prose pin removed, the worked 'starting at 1' example is gone; the weakened rule and its constraint words stay
+  assert.match(evaluator, /\*\*weakened:\*\*[^\n]*drops or loosens one of its constraints/)
   assert.match(evaluator, /\*\*ledger:\*\*/)
   assert.match(evaluator, /## Confirm mode[\s\S]*confirmed[\s\S]*reopened: <why>/)
   assert.match(evaluator, /one of the nine above/)
@@ -299,7 +305,7 @@ test('chart skill: looks for docs/prd/sprint-<N>/prd.md before docs/prd/sprint-<
 // shop_app 2026-10-27: tests/test_ac_coverage.py sat in all three intents' scope.
 test('the architect gives each repo file to one intent unless one depends on the other', () => {
   assert.match(skill, /a repo file goes in the `scope:` of one intent only, unless one of the two depends on the other/)
-  assert.match(fs.readFileSync(path.resolve(import.meta.dirname, '../agents/architect.md'), 'utf8'), /A repo file goes in the `scope:` of one intent only/)
+  assert.match(fs.readFileSync(path.resolve(import.meta.dirname, '../templates/architect-guide.md'), 'utf8'), /A repo file goes in the `scope:` of one intent only/)
   assert.match(fs.readFileSync(path.resolve(import.meta.dirname, '../skills/approve/SKILL.md'), 'utf8'), /chart-N, which covers a converted PRD too/)
 })
 
@@ -307,7 +313,7 @@ test('the architect gives each repo file to one intent unless one depends on the
 // two of them after the architect (11 and 22 minutes in), and the run sat 2 h 10 min on the third. The fixes below move every
 // question the chart can foresee into one sitting at the start, and the rest into one batch after the architect.
 const step1 = skill.slice(skill.indexOf('1. **Which sprint'), skill.indexOf('2. **Design.**'))
-const archStep = skill.slice(skill.indexOf('**Architect.**'), skill.indexOf('4. **QA.**'))
+const archStep = skill.slice(skill.indexOf('**Chart files.**'), skill.indexOf('4. **QA.**'))
 
 test('chart conversion: conversion.md maps what the checker counts, never a fenced block or a table header', () => {
   assert.doesNotMatch(step1, /one line per sentence, bullet, table row and fenced block/)
@@ -326,7 +332,7 @@ test('chart gap pass: reads the existing tests and code the PRD names, and asks 
 test('chart gap pass: the design questions are asked in the same sitting, right after the gap batch', () => {
   assert.match(step1, /right after that batch[^\n]*design questions/)
   assert.match(step1, /design answers go into the design doc[^\n]*never into `prd\.md`/)
-  assert.match(skill.slice(skill.indexOf('2. **Design.**'), skill.indexOf('**Architect.**')), /already answered in the gap pass/)
+  assert.match(skill.slice(skill.indexOf('2. **Design.**'), skill.indexOf('**Chart files.**')), /already answered in the gap pass/)
 })
 
 test('chart architect: chart check runs before asking, and its questions and every concern go in one batch', () => {
@@ -335,9 +341,10 @@ test('chart architect: chart check runs before asking, and its questions and eve
   assert.match(archStep, /`concern` and `open-question` finding/)
 })
 
-test('the architect never reads the harness source to learn the check rules', () => {
-  assert.match(fs.readFileSync(path.resolve(import.meta.dirname, '../agents/architect.md'), 'utf8'), /Never read `\.rig\/bin\/`/)
-  assert.match(archStep, /never to read `\.rig\/bin\/`/)
+// P5 2026-12-12: the format files and `S chart check` are the rules; no "never read .rig/bin" line is needed once the session reads the formats itself.
+test('the chart files step points at the formats and the guide, not at the harness source', () => {
+  assert.doesNotMatch(archStep, /\.rig\/bin\//)
+  assert.match(archStep, /architect-guide\.md[^\n]*intent-format\.md/)
 })
 
 // The same run: chart-review finding 3 suggested "no comparisons on the arguments" for cli.py, the confirm pass accepted it,
@@ -356,12 +363,13 @@ test('chart: without --ask an absent coverage topic is proposed with the assumpt
 })
 
 test('chart step 1 writes coverage.md from source.md, asks at most the first 4 open topics in the existing batch, and blocks on open rows', () => {
-  for (const w of ['coverage.md', 'templates/prd-topics.md', 'S prd coverage <N>', 'S prd gaps <N>', 'client-gaps.md', '`source.md` only', 'first 4', 'never a second one', 'block `/rig:approve chart-<N>`', 'Never invent a value for an absent topic', 'never the `coverage-*` ones', 'coverage takes the slots first', 'on a re-run with no `coverage.md`', 'the behaviours resting on them, and the design and ADR decisions']) assert.ok(skill.includes(w), w)
+  for (const w of ['coverage.md', 'templates/prd-topics.md', 'S prd coverage <N>', 'S prd gaps <N>', 'client-gaps.md', '`source.md` only', 'first 4', 'never a second one', 'block `/rig:approve chart-<N>`', 'Never invent a value for an absent topic', 'never the `coverage-*` ones', 'on a re-run with no `coverage.md`']) assert.ok(skill.includes(w), w)
+  // P5 pass 2: prose, S prd proposed prints the proposed lines, so the summary wording is not pinned
   assert.match(fs.readFileSync(path.resolve(import.meta.dirname, '../agents/evaluator.md'), 'utf8'), /\*\*missed-topic\*\*/)
 })
 
 // 2026-11-21 chart evaluation: a 3-FR PRD took 14 minutes because the chart ran the full ceremony; each change below is pinned to the text that carries it.
-const architect = text('agents/architect.md'), evaluator = text('agents/evaluator.md'), testplan = text('skills/testplan/SKILL.md')
+const architect = text('templates/architect-guide.md'), evaluator = text('agents/evaluator.md'), testplan = text('skills/testplan/SKILL.md')
 
 test('chart skill: sizes the chart from the ledger before the design, and a person can raise the tier but not lower it', () => {
   assert.match(skill, /argument-hint:[^\n]*--tier M\|L/)
@@ -402,10 +410,10 @@ test('the architect writes the contract and example files a boundary intent name
 })
 
 test('prd.md is frozen once the ledger is written; a headless gap is a proposed criterion or an edge-case behaviour, never a PRD line added after the architect', () => {
-  assert.match(step1, /\*\*prd\.md is frozen at the ledger\*\*: write every gap answer before `S prd ledger`[^\n]*never after the architect ran/)
+  assert.match(step1, /\*\*prd\.md is frozen at the ledger\*\*: write every gap answer before `S prd ledger`[^\n]*never after the chart files are written/) // P5 2026-12-12: no architect launch any more
   assert.match(step1, /Headless[^\n]*`\(proposed at chart\)` criterion under its FR[^\n]*never an AC or `## Open questions` line/)
   assert.doesNotMatch(step1, /"You decide" is left for the architect's ADR/)
-  assert.match(step1, /On tier S[^\n]*no separate review[^\n]*reports `weakened` and `invented`[^\n]*before the architect is launched/)
+  assert.match(step1, /On tier S[^\n]*no separate review[^\n]*reports `weakened` and `invented`[^\n]*before the chart files are written/) // P5 2026-12-12: no architect launch
   assert.match(evaluator, /On tier S[^\n]*`source\.md` and `conversion\.md`[^\n]*`weakened` and `invented`/)
 })
 
@@ -419,10 +427,11 @@ test('holdout files only for Level holdout rows; a DR row an AC case asserts is 
   assert.match(text('templates/testplan-format.md'), /every row names an FR or NFR id beside any DR or AC id/)
 })
 
-test('tier S: medium findings are deferred, one fixer, confirm only for a critical', () => {
+test('tier S: medium findings are deferred, the session fixes, confirm only for a critical', () => {
   const step5 = skill.slice(skill.indexOf('5. **Review.**'), skill.indexOf('6. **Plan view.**'))
   assert.match(step5, /Tier S: the reviewer lists only `critical` and `high` under `## Findings` and `medium` under `## Deferred`/)
-  assert.match(step5, /one `general-purpose` `sonnet` fixer owns the architect's and QA's files/)
+  assert.match(step5, /fix the findings yourself in one fix round/) // P5 2026-12-12: no fixer agent
+  assert.doesNotMatch(step5, /fixer|general-purpose/)
   assert.match(step5, /confirm launch runs only when that round fixed a `critical`/)
   assert.match(evaluator, /list only `critical` and `high` under `## Findings` and put each `medium` under `## Deferred`/)
   assert.match(evaluator, /On tier S the caller runs it only when a round fixed a `critical`/)

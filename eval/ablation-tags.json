@@ -74,6 +74,12 @@
     "ablatable": true
   },
   {
+    "id": "sensor:types-strict",
+    "kind": "sensor",
+    "weakness": "models add loose types (any, missing annotations) that only a strict check counts",
+    "ablatable": true
+  },
+  {
     "id": "sensor:unit",
     "kind": "sensor",
     "weakness": "models claim done without running the tests",
@@ -233,12 +239,6 @@
     "id": "skill:wiki",
     "kind": "skill",
     "weakness": "the model re-searches the repo every session",
-    "ablatable": true
-  },
-  {
-    "id": "agent:architect",
-    "kind": "agent",
-    "weakness": "intents are written without reading the whole spec and architecture",
     "ablatable": true
   },
   {

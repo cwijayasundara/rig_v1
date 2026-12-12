@@ -18,6 +18,9 @@ export const ARMS = [
   // W3c: rig installed, plain prompts, no /rig:start (arm.on). The other rig arms are rig-start (row.mode 'start').
   { id: 'sonnet-rig-on', model: MODELS.sonnet, rig: true, policy: 'continuous', on: true },
   { id: 'haiku-rig-on', model: MODELS.haiku, rig: true, policy: 'continuous', on: true },
+  // P1 of docs/proposals/2026-12-12-unhobbling-round-2.md, the shipped one-session chain.
+  { id: 'sonnet-rig-loop', model: MODELS.sonnet, rig: true, policy: 'continuous', loop: true },
+  { id: 'haiku-rig-loop', model: MODELS.haiku, rig: true, policy: 'continuous', loop: true },
   { id: 'sonnet-rig-light-sonnet', model: MODELS.sonnet, rig: true, policy: 'continuous', models: { light: { build: 'sonnet', evaluate: 'opus' } } },
 ]
 

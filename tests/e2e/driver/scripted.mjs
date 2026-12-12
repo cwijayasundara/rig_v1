@@ -22,6 +22,12 @@ export function scriptedDriver(sb, phase) {
       sb.write(`${dir}/plan.md`, phase.plan)
       copy(sb, phase.contracts ?? [])
     },
+    // The loop arm's continuation: plan, the plan check, then build, so a dry loop run reaches review.
+    async cont() {
+      await this.plan()
+      must(sb.sdlc(['plan-check', phase.slug, '--commit']), 'plan-check')
+      await this.build()
+    },
     // /rig:build, /rig:test and /rig:pr: red, green, verify, PR.
     async build() {
       copy(sb, phase.tests)

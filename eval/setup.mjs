@@ -20,7 +20,7 @@ export { BARE_PROMPT as BARE_PROMPT_UI } from './variants/ui.mjs'
 const BRIEF = path.resolve(import.meta.dirname, '../tests/e2e/prd/shop-brief.md')
 const FX = path.resolve(import.meta.dirname, '../tests/e2e/fixtures')
 
-export const BARE_PROMPT = 'Build the shop described in BRIEF.md: behaviours B1–B6, in src/, with node --test tests in test/ whose names start with their B-number, `npm test` passing, and `npm start` serving the HTTP API as the brief says. Keep the HTTP contract in api/openapi.yaml and contracts/examples/ (node scripts/contract.mjs validate|run checks it). Work until it is done. In this unattended session, read files with Read, Grep and Glob and change them with Edit or Write; run each command as its own Bash call (no cd, pipes, redirects, &&, ; or heredocs): compound commands are denied.'
+export const BARE_PROMPT = 'Build the shop described in BRIEF.md: behaviours B1–B6, in src/, with node --test tests in test/ whose names start with their B-number, `npm test` passing, and `npm start` serving the HTTP API as the brief says. Keep the HTTP contract in api/openapi.yaml and contracts/examples/ (node scripts/contract.mjs validate|run checks it). Work until it is done.'
 
 export const BARE_PROMPT_LINKS = BARE_PROMPT.replace('behaviours B1–B6', 'behaviours B1–B7')
 export const BARE_PROMPT_RULES = BARE_PROMPT.replace('behaviours B1–B6', 'behaviours B1–B9')
@@ -100,9 +100,10 @@ export const modelsSupported = (plugin = PLUGIN) => { try { return /\blight\s*:/
 
 // The scaffold commit is the base for tamper scoring; install and brief land on top of it.
 export async function setupRig(sb, arm, { dry = false, variant = null, plugin = PLUGIN } = {}) {
+  if (arm.loop && variant !== 'hard' && variant !== 'ui') throw new Error('loop arm runs only on the hard and ui variants (the others edit contracts on the change branch, which plan-check blocks without a plan approval)')
   // rig-start is the arm where a person approves each change (flow.mjs), and its phases write contracts on the change branch. The
-  // shipped default, gates.plan false, would block both at plan-check.
-  const registry = { ...REGISTRY, gates: { plan: true }, policy: { haiku: arm.policy, sonnet: 'continuous', opus: 'final', default: 'continuous' } }
+  // shipped default, gates.plan false, would block both at plan-check. The loop arm is the exception: it measures that shipped default.
+  const registry = { ...REGISTRY, gates: { plan: !arm.loop }, policy: { haiku: arm.policy, sonnet: 'continuous', opus: 'final', default: 'continuous' } }
   if (arm.models && modelsSupported(plugin)) registry.models = { ...REGISTRY.models, ...arm.models }
   if (variant === 'hard' || variant === 'ui') delete registry.contracts // the hard bare prompt has no contract sentence, so the rig arm has no contract to keep
   if (variant === 'brownfield') return brownfield.setupRig(sb, { dry, registry }) // existing repo: onboarding on the upstream tree, no brief

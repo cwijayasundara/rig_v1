@@ -6,7 +6,8 @@ import { cleanClaudeEnv } from '../../scripts/model.ts'
 
 const RESULTS = path.resolve(import.meta.dirname, '..', 'results')
 // The same extra permissions for every arm: a bare model must be able to run its own tests, as a rig arm does through sdlc.ts.
-export const EVAL_ALLOW = ['Bash(npm *)', 'Bash(node *)', 'Bash(git *)', 'Bash(ls *)', 'Bash(mkdir *)', 'Bash(cat *)']
+// Plus the read-only forms the template allows, so a compound read (`cat a; git diff`) is not a denied turn in any arm (P4, 2026-12-12).
+export const EVAL_ALLOW = ['Bash(npm *)', 'Bash(node *)', 'Bash(git *)', 'Bash(ls *)', 'Bash(mkdir *)', 'Bash(cat *)', 'Bash(head *)', 'Bash(tail *)', 'Bash(wc *)', 'Bash(grep *)', 'Bash(rg *)', 'Bash(echo *)', 'Bash(cd *)', 'Bash(gh pr list *)', 'Bash(gh pr view *)']
 
 export const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d }
 export const readJsonl = file => fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l))

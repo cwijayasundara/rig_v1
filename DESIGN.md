@@ -35,7 +35,7 @@ The biggest lever is **bounded context**. Everything below follows from that.
 
 ```
 skills/      the stages, /rig:* (start plan build test pr rule init, chart testplan wiki learn upgrade app arch, plus human-only approve, waive and autonomy), prompts only
-agents/      architect (charts a sprint); evaluator (sprint chart review; a change's diff is reviewed by a clean-context Opus reviewer agent and an Opus security agent in /rig:pr)
+agents/      evaluator (sprint chart review; the chart session writes the chart itself from templates/architect-guide.md; a change's diff is reviewed by a clean-context Opus reviewer agent and an Opus security agent in /rig:pr)
 hooks/       hooks.json = six settings hook events (session start, prompt submit, post-edit, stop, agent launch/done, model switch) plus the journey dashboard module, none on Bash (work in -p and CI)
 scripts/     zero-dependency Node, no build step; sdlc.ts is the CLI; check.ts is the one checker
 templates/   CI workflow (rig-check), settings.json, stacks/ (stack packs), brief.md, REVIEW.md
