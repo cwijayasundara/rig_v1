@@ -57,8 +57,13 @@ export function liveDriver(sb, phase, { sessions }) {
   return {
     sessions: sessions.sessions,
     async begin() {
+      const status = () => JSON.parse(sb.sdlc(['status', '--json']).stdout)
+      const before = new Set((status().changes ?? []).map(c => c.slug))
+      // The shipped chain can run start through pr in one turn and leave no change active: a change that is new since this
+      // phase began counts as created (the 2026-12-12 eval: Sonnet shipped round-half-up-prices in S16-start, and the driver
+      // took it for a stall and spent two continuations on it).
+      const active = () => { const s = status(); return s.active ?? (s.changes ?? []).map(c => c.slug).find(x => !before.has(x)) ?? null }
       sessions.run(`${phase.id}-start`, phase.prompt)
-      const active = () => JSON.parse(sb.sdlc(['status', '--json']).stdout).active
       // /rig:start can end its turn while a scout is still running. Continue the same conversation, but with the skill invocation itself:
       // the skill's allowed-tools are what let the model run sdlc.ts, and a plain-text "continue" is denied (`sdlc.ts new` needs approval).
       for (let i = 0; i < 2 && !active(); i++) sessions.run(`${phase.id}-start-cont${i + 1}`, phase.prompt, { cont: true })
