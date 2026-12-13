@@ -814,7 +814,7 @@ test('the tier-0 path needs rung 3 on the base, a trusted author and a holding b
     gitIn(repo, 'revert', '--no-edit', sha())
   }
   const tripped = riskRun({ sensors: { ...trusted, risk: { enforce: true, window: 2 } }, baseFiles: rung(3), files: tier0, history })
-  assert.match(tripped.stdout, /\[human-approval\][\s\S]*tier-0 merges reverted: 1 of 1 in the last 2/)
+  assert.match(tripped.stdout, /\[human-approval\][\s\S]*tier-0 merges reverted or fixed forward: 1 of 1 in the last 2/)
 })
 
 test('the unattended path fails closed: a fork, an untrusted pusher, an ai-review that did not pass, or an unreadable revert list each need a person', { skip: !posix }, () => {

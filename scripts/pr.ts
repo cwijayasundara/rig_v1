@@ -25,6 +25,7 @@ import { routeReview, recordAdditions } from './carry.ts'
 import { readFreeze } from './testfreeze.ts'
 import { setDraft, draftLine, draftSecrets } from './draft.ts'
 import { wikiSync } from './wiki.ts'
+import { FIXES_TRAILER } from './reverts.ts'
 
 const ghLast = (text: string): string => text.trim().split('\n').at(-1) ?? ''
 const URL_RE = /^https?:\/\//
@@ -73,8 +74,13 @@ function chartLine(slug: string): string {
 export function cmdPr(args: Args): void {
   const given = args.pos[0]
   const slug = given ? checkSlug(given) : activeSlug()
-  const message = optString(args, 'message')
-  if (!slug || !message) fail('usage: pr [<slug>] --message "<type(scope): summary>"')
+  const typed = optString(args, 'message')
+  if (!slug || !typed) fail('usage: pr [<slug>] --message "<type(scope): summary>" [--fixes <shipped change it fixes forward>]')
+  // --fixes: this change fixes a bug a shipped change brought in; the trailer makes that merge a fix-forward for the report, the breaker and learn reverts
+  const fixes = optString(args, 'fixes')
+  if (args.opt.fixes !== undefined && !fixes) fail('--fixes needs the slug of the shipped change this one fixes')
+  if (fixes && fixes === slug) fail('--fixes names another change: a change does not fix itself forward')
+  const message = fixes ? `${typed.trimEnd()}\n\n${FIXES_TRAILER}: ${checkSlug(fixes)}` : typed
   if (!exists(path.join(CHANGES, slug))) fail(`no such change: ${slug}`)
   const followUp = exists(path.join(CHANGES, slug, 'pr.md'))
   const branch = `sdlc/${slug}`

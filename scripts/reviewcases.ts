@@ -1,4 +1,4 @@
-// Reverted changes become review eval cases (proposal 2026-10-27 C3, from the Claude Code team's "incidents become evals"). `learn reverts`
+// Reverted and fixed-forward changes become review eval cases (proposal 2026-10-27 C3, from the Claude Code team's "incidents become evals"). `learn reverts`
 // writes a candidate per reverted merge from git alone; a person who knows the code confirms where the bug was; `learn review-eval` (paid,
 // capped) scores the PR reviewer against the confirmed cases, so a change to its brief or model is kept only when the score holds or rises.
 import fs from 'node:fs'
@@ -7,7 +7,8 @@ import { gitIn, sha, PLUGIN_ROOT, writeAtomic } from './core.ts'
 import { changeHistory } from './reverts.ts'
 import { claudeRunner, type Runner } from './wikigen.ts'
 
-export type ReviewCase = { slug: string; sha: string; base: string; files: string[]; confirmed: boolean; defect: { file: string; pattern: string }; note: string }
+// outcome and fixedBy: how the bug showed (older cases have neither); fixedBy names the commits that fixed it forward, where the bug's file is usually plain
+export type ReviewCase = { slug: string; sha: string; base: string; files: string[]; confirmed: boolean; defect: { file: string; pattern: string }; note: string; outcome?: 'revert' | 'fix-forward'; fixedBy?: string[] }
 
 const NOTE = 'A person who knows this code confirms the bug: set defect.file (the file the bug was in), defect.pattern (a regex a review finding must match to have caught it) and confirmed: true.'
 const dirOf = (root: string): string => path.join(root, '.rig', 'learn', 'review-cases')
@@ -25,16 +26,16 @@ export function readCases(root: string): { cases: ReviewCase[]; bad: string[] } 
   return { cases, bad }
 }
 
-// One candidate per reverted merge, named <slug>-<sha7>.json; an existing file is never rewritten, so a person's confirmation stays.
+// One candidate per reverted or fixed-forward merge, named <slug>-<sha7>.json; an existing file is never rewritten, so a person's confirmation stays.
 // `revertPrs`: merged PRs labelled `revert` (Decision 3), which the CLI reads from GitHub when it can.
 export function writeCandidates(root: string, revertPrs: number[] = []): { added: string[]; total: number; confirmed: number } {
   const dir = dirOf(root), added: string[] = []
-  for (const row of changeHistory(root, revertPrs, 'HEAD', true).filter(r => r.reverted)) {
+  for (const row of changeHistory(root, revertPrs, 'HEAD', true).filter(r => r.reverted || r.fixedBy.length)) {
     const name = `${row.slug}-${row.sha.slice(0, 7)}.json`
     if (fs.existsSync(path.join(dir, name))) continue
     const base = gitIn(root, ['rev-parse', `${row.sha}^1`]) ?? ''
     const files = (gitIn(root, ['diff', '--name-only', base, row.sha, '--', '.', ':!.rig']) ?? '').split('\n').filter(Boolean)
-    const c: ReviewCase = { slug: row.slug, sha: row.sha, base, files, confirmed: false, defect: { file: '', pattern: '' }, note: NOTE }
+    const c: ReviewCase = { slug: row.slug, sha: row.sha, base, files, confirmed: false, defect: { file: '', pattern: '' }, note: NOTE, outcome: row.reverted ? 'revert' : 'fix-forward', ...(row.fixedBy.length ? { fixedBy: row.fixedBy } : {}) }
     fs.mkdirSync(dir, { recursive: true })
     writeAtomic(path.join(dir, name), JSON.stringify(c, null, 2) + '\n')
     added.push(name)
