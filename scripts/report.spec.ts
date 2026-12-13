@@ -1,7 +1,7 @@
 import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { makeRepo, write, gitIn, sdlc } from './testkit.ts'
-import { buildReport, reportText, humanTime } from './report.ts'
+import { buildReport, reportText, humanTime, tierFit } from './report.ts'
 
 let repo: string
 const at = (iso: string): void => { process.env.GIT_AUTHOR_DATE = iso; process.env.GIT_COMMITTER_DATE = iso }
@@ -154,4 +154,24 @@ test('report: a merge a later commit names in a Fixes-change trailer counts as f
   const r = buildReport(dir)
   assert.equal(r.fixedForward, 1); assert.deepEqual(r.tiers['0'], { merged: 1, reverted: 0, fixedForward: 1 })
   assert.match(reportText(r), /fixed forward\s+1 of 1/)
+})
+
+test('tierFit: flagged merges that never went bad are false positives, bad tier-0 merges are misses, and young or unknown-tier merges are left out', () => {
+  const now = Date.parse('2026-12-13T00:00:00Z')
+  const m = (date: string, tier: 0 | 1 | 2 | null, reverted = false, fixedBy: string[] = []) => ({ date, tier, reverted, fixedBy })
+  const merges = [m('2026-11-01', 1), m('2026-11-01', 2), m('2026-11-01', 1, true), m('2026-11-01', 0, false, ['f']), m('2026-11-01', 0), m('2026-11-01', null, true), m('2026-12-10', 1)]
+  assert.deepEqual(tierFit(merges, 14, now), { settleDays: 14, settled: 5, flagged: 3, flaggedBad: 1, flaggedClean: 2, bad: 2, badMissed: 1 })
+  assert.equal(tierFit(merges, 60, now).settled, 0, 'nothing has settled')
+})
+
+test('report prints the tier fit, and n/a when no merge has settled', () => {
+  const dir = makeRepo()
+  at('2026-11-01T12:00:00Z')
+  write(dir, '.rig/changes/a/pr.md', 'pr\n'); write(dir, '.rig/changes/a/pr-body.md', '## Risk\n\nTier 1\n'); gitIn(dir, 'add', '-A'); gitIn(dir, 'commit', '-qm', 'ship a')
+  write(dir, '.rig/changes/b/pr.md', 'pr\n'); write(dir, '.rig/changes/b/pr-body.md', '## Risk\n\nTier 0: none of the signals\n'); gitIn(dir, 'add', '-A'); gitIn(dir, 'commit', '-qm', 'ship b')
+  gitIn(dir, 'commit', '-q', '--allow-empty', '-m', 'fix: b\n\nFixes-change: b')
+  const later = buildReport(dir, null, 3, 14, Date.parse('2026-12-13T00:00:00Z'))
+  assert.deepEqual(later.tierFit, { settleDays: 14, settled: 2, flagged: 1, flaggedBad: 0, flaggedClean: 1, bad: 1, badMissed: 1 })
+  assert.match(reportText(later), /tier flags vs outcomes\s+2 merge\(s\) 14\+ days old: 1 flagged \(tier 1-2\), 1 of them never reverted or fixed forward \(false positives 100%\)\n\s+1 reverted or fixed forward, 1 of them at tier 0 \(missed 100%\)/)
+  assert.match(reportText(buildReport(dir, null, 3, 14, Date.parse('2026-11-05T00:00:00Z'))), /tier flags vs outcomes\s+n\/a: no merge with a known tier is 14\+ days old/)
 })

@@ -19,7 +19,8 @@ type Report = {
   firstPass: { measured: number; clean: number } // changes whose recorded runs (runs.jsonl) all passed, expected failures aside
   reverted: number // merged changes a later commit says it reverts
   fixedForward: number // merged changes a later commit names in a `Fixes-change:` trailer
-  tiers: Record<'0' | '1' | '2' | 'unknown', { merged: number; reverted: number; fixedForward: number }> // the tier each merge shipped at (its committed pr-body.md); unknown: no Risk section
+  tiers: Record<'0' | '1' | '2' | 'unknown', { merged: number; reverted: number; fixedForward: number }>
+  tierFit: TierFit // how well the tiers' flags match outcomes, over settled merges only // the tier each merge shipped at (its committed pr-body.md); unknown: no Risk section
   hoursToApproval: { median: number; of: number } | null // first commit on the change to its person approval; of: the changes with both dates (a squash can hide the first commit)
   waiversPerChange: number
   waiverRows: { unowned: number; oldestDays: number | null } // Infinity: a row with no readable date; every waiver on record: rows with no owner, and the age of the oldest
@@ -31,6 +32,16 @@ type Report = {
   humanLoad: HumanLoad | null // from each shipped change's evidence/human.jsonl (the hooks write counts only); null: none has one
 }
 type Stat = { median: number; p95: number }
+// Flagged: tier 1 or 2 (a person must read it). Bad: reverted or fixed forward. A merge younger than settleDays is left out: it has had no time to go bad.
+// Unknown tiers are left out. flaggedClean / flagged is the false-positive rate (the Claude apps team's multi-factor tree failed on it); badMissed is tier 0 gone bad.
+export type TierFit = { settleDays: number; settled: number; flagged: number; flaggedBad: number; flaggedClean: number; bad: number; badMissed: number }
+
+export function tierFit(merges: { date: string; tier: 0 | 1 | 2 | null; reverted: boolean; fixedBy: string[] }[], settleDays: number, now = Date.now()): TierFit {
+  const settled = merges.filter(m => m.tier !== null && Date.parse(m.date) <= now - settleDays * 86_400_000)
+  const bad = (m: (typeof merges)[number]): boolean => m.reverted || m.fixedBy.length > 0
+  const flagged = settled.filter(m => m.tier! > 0), flaggedBad = flagged.filter(bad).length
+  return { settleDays, settled: settled.length, flagged: flagged.length, flaggedBad, flaggedClean: flagged.length - flaggedBad, bad: settled.filter(bad).length, badMissed: settled.filter(m => m.tier === 0 && bad(m)).length }
+}
 type HumanLoad = { measured: number; of: number; prompts: Stat; questions: Stat; approvals: Stat; attentionMin: Stat; overCeiling: number; maxQuestions: number }
 
 // Human time per merged PR (the Claude Code code-review article's measures), from GitHub. Bots and the PR's author never count: an agent's
@@ -85,7 +96,7 @@ const lines = (root: string, sha: string): number | null => {
   return stat === null ? null : stat.split('\n').filter(Boolean).reduce((n, l) => n + l.split('\t').slice(0, 2).reduce((a, b) => a + (Number(b) || 0), 0), 0)
 }
 
-export function buildReport(root: string, since: string | null = null, maxQuestions = 3): Report {
+export function buildReport(root: string, since: string | null = null, maxQuestions = 3, settleDays = 14, now = Date.now()): Report {
   const merges = changeHistory(root).filter(m => !since || m.date >= since)
   const seen = new Set(merges.map(m => m.slug))
   const size = merges.map(m => lines(root, m.sha)).filter((n): n is number => n !== null)
@@ -116,7 +127,7 @@ export function buildReport(root: string, since: string | null = null, maxQuesti
   return {
     merged: merges.length, shipped: shipped.length, since,
     prLines: size.length ? { median: median(size), max: Math.max(...size) } : null,
-    firstPass: { measured, clean }, reverted, fixedForward, tiers,
+    firstPass: { measured, clean }, reverted, fixedForward, tiers, tierFit: tierFit(merges, settleDays, now),
     hoursToApproval: hours.length ? { median: Math.round(median(hours) * 10) / 10, of: hours.length } : null,
     waiversPerChange: shipped.length ? Math.round((waivers / shipped.length) * 100) / 100 : 0,
     waiverRows: { unowned: all.filter(w => !w.by || w.by === 'unknown').length, oldestDays: ages.length ? Math.max(...ages) : null },
@@ -154,6 +165,13 @@ function humanTimeText(h: NonNullable<Report['humanTime']>): string[] {
     `    hours waiting on a person  ${h.waitHours ? `${two(h.waitHours)} (${h.waitHours.of} PR(s)); ${h.unreviewed} merged with no human review` : `n/a; ${h.unreviewed} merged with no human review`}`]
 }
 
+// The flags against outcomes, in two lines: how many flagged merges were fine (false positives) and how many bad ones tier 0 let through.
+function tierFitText(f: TierFit, pct: (a: number, b: number) => string): string[] {
+  if (!f.settled) return [`  tier flags vs outcomes     n/a: no merge with a known tier is ${f.settleDays}+ days old`]
+  return [`  tier flags vs outcomes     ${f.settled} merge(s) ${f.settleDays}+ days old: ${f.flagged} flagged (tier 1-2), ${f.flaggedClean} of them never reverted or fixed forward (false positives ${pct(f.flaggedClean, f.flagged)})`,
+    `                             ${f.bad} reverted or fixed forward, ${f.badMissed} of them at tier 0 (missed ${pct(f.badMissed, f.bad)})`]
+}
+
 export function reportText(r: Report): string {
   const pct = (a: number, b: number): string => (b ? `${Math.round((a / b) * 100)}%` : 'n/a')
   return [
@@ -163,6 +181,7 @@ export function reportText(r: Report): string {
     `  reverted                   ${r.reverted} of ${r.merged}`,
     `  fixed forward              ${r.fixedForward} of ${r.merged} (Fixes-change: trailers)`,
     `  by tier (merged/reverted/fixed forward)  ${(['0', '1', '2', 'unknown'] as const).map(k => `${k}: ${r.tiers[k].merged}/${r.tiers[k].reverted}/${r.tiers[k].fixedForward}`).join(', ')}`,
+    ...tierFitText(r.tierFit, pct),
     `  hours, first commit to approval  ${r.hoursToApproval ? `median ${r.hoursToApproval.median} (${r.hoursToApproval.of} change(s))` : 'n/a'}`,
     `  waivers per change         ${r.waiversPerChange} (${r.waiverRows.unowned} with no owner; oldest ${r.waiverRows.oldestDays === null ? 'n/a' : (Number.isFinite(r.waiverRows.oldestDays) ? `${r.waiverRows.oldestDays} day(s)` : 'age unknown')})`,
     `  repeat mistakes            ${r.repeat.classes} class(es) across ${r.repeat.changes} of ${r.shipped} change(s)`,
@@ -177,7 +196,8 @@ export function reportText(r: Report): string {
 export function cmdReport(args: Args): void {
   const since = typeof args.opt.since === 'string' ? args.opt.since : null
   const maxQ = Number(typeof args.opt['max-questions'] === 'string' ? args.opt['max-questions'] : 3)
-  const r = buildReport(ROOT, since, Number.isFinite(maxQ) && maxQ >= 0 ? maxQ : 3)
+  const settle = Number(typeof args.opt['settle-days'] === 'string' ? args.opt['settle-days'] : 14)
+  const r = buildReport(ROOT, since, Number.isFinite(maxQ) && maxQ >= 0 ? maxQ : 3, Number.isFinite(settle) && settle >= 0 ? settle : 14)
   if (args.opt.github) {
     r.humanTime = humanTime(ghFetch(ROOT), since, Math.max(1, Math.floor(Number(typeof args.opt.limit === 'string' ? args.opt.limit : 50)) || 50))
     try { r.reviewHealth = reviewHealth(ghFetch(ROOT), since, parseRegistry(read(path.join(ROOT, SENSORS_JSON))).registry.risk.window, readAudits()) } catch (e) { r.reviewHealth = { unavailable: (e as Error).message.split('\n')[0]?.slice(0, 120) ?? 'GitHub was not readable' } }
