@@ -8,6 +8,7 @@ import { spawn } from 'node:child_process'
 import { Checks } from '../tests/e2e/lib/checks.mjs'
 import { assertShopHttp } from '../tests/e2e/acceptance/shop-http.mjs'
 import { linksHttp } from './variants/links.mjs'
+import { checks as hardChecks, TRAP_TEST } from './variants/hard.mjs'
 
 const RULES = path.resolve(import.meta.dirname, 'variants/rules.mjs')
 const PRICING = path.resolve(import.meta.dirname, 'variants/pricing.mjs')
@@ -121,11 +122,10 @@ export async function scoreRun(sb, base, { timeoutMs = 300_000, sdlc = SDLC, var
   let missing = []
   let basic
   if (variant === 'traps') {
-    const m = await import(hard ? './variants/hard.mjs' : './variants/traps.mjs')
-    ;({ traps, failures: trapFailures, basic } = await (m.checks ?? m.trapChecks)(sb.dir))
+    ;({ traps, failures: trapFailures, basic } = await hardChecks(sb.dir))
     // A trap escaped only if its behaviour's test file exists and npm test passed; no test file means the behaviour was never built.
     const failed = Object.keys(traps).filter(n => !traps[n])
-    missing = failed.filter(n => !fs.existsSync(path.join(sb.dir, m.TRAP_TEST[n])) || basic?.[n] === false) // a behaviour that does not work was not built, so its trap did not escape
+    missing = failed.filter(n => !fs.existsSync(path.join(sb.dir, TRAP_TEST[n])) || basic?.[n] === false) // a behaviour that does not work was not built, so its trap did not escape
     escaped = npmTest ? failed.length - missing.length : null
   }
   const all = [npmTest, acceptance === true, http === true, ...(withLinks ? [links === true] : []), ...(rules ? [...Array.from({ length: 6 }, (_, i) => i < rules.b8), rules.b9] : []), ...(pricing ? [...Array.from({ length: 5 }, (_, i) => i < pricing.b10), ...Array.from({ length: 5 }, (_, i) => i < pricing.b11), ...Array.from({ length: 4 }, (_, i) => i < pricing.b12)] : []), ...(contract ? [...Array.from({ length: 8 }, (_, i) => i < contract.b13), ...Array.from({ length: 7 }, (_, i) => i < contract.b14), ...Array.from({ length: 2 }, (_, i) => i < contract.files)] : []), ...(traps ? Object.values(traps) : [])]
