@@ -1,8 +1,22 @@
-// Shipped changes, the tier each shipped at, and whether it was reverted (proposal 2026-10-27 C1, C2, Decision 3). Git alone, so the
-// report stays network-free; CI adds the numbers of merged PRs labelled `revert`. The breaker reads only tier-0 merges.
+// Shipped changes, the tier each shipped at, and whether it was reverted or fixed forward (proposal 2026-10-27 C1, C2, Decision 3; the
+// Claude apps team's outcome data: reverts and fix-forwards). Git alone, so the report stays network-free; CI adds the numbers of merged PRs
+// labelled `revert`. A fix-forward is a later commit whose message carries `Fixes-change: <slug>` (`S pr --fixes <slug>` writes it).
+// The breaker reads only tier-0 merges.
 import { gitIn } from './core.ts'
 
-export type ChangeRow = { slug: string; sha: string; date: string; tier: 0 | 1 | 2 | null; reverted: boolean }
+// fixedBy: the commits that fixed this merge forward, oldest first
+export type ChangeRow = { slug: string; sha: string; date: string; tier: 0 | 1 | 2 | null; reverted: boolean; fixedBy: string[] }
+
+export const FIXES_TRAILER = 'Fixes-change'
+const FIXES = /^Fixes-change:[ \t]*([A-Za-z0-9][\w.-]*)[ \t]*$/gm
+const descends = (root: string, ancestor: string, sha: string): boolean => sha !== ancestor && gitIn(root, ['merge-base', '--is-ancestor', ancestor, sha]) !== null
+
+// Every commit on `ref` (any parent) whose message names a change it fixes, oldest first.
+function fixCommits(root: string, ref: string): { sha: string; slug: string }[] {
+  return (gitIn(root, ['log', ref, '--reverse', `--grep=^${FIXES_TRAILER}:`, '--format=%x00%H%n%B']) ?? '').split('\0').filter(Boolean)
+    .flatMap(b => { const [sha = '', ...body] = b.split('\n'); return [...body.join('\n').matchAll(FIXES)].map(m => ({ sha, slug: m[1]! })) })
+    .filter(f => f.sha)
+}
 
 const PR_MD = ':(glob).rig/changes/*/pr.md'
 
@@ -26,6 +40,7 @@ export function changeHistory(root: string, revertPrs: number[] = [], ref = 'HEA
     .filter(m => m.sha && m.slug && (every || (!seen.has(m.slug) && seen.add(m.slug))))
     .reverse()
   const log = gitIn(root, ['log', ref, '--format=%B']) ?? ''
+  const fixes = fixCommits(root, ref)
   // A merged revert-labelled PR (a merge commit "Merge pull request #N", or a squash "Title (#N)") that deleted a change's pr.md reverts the add before it.
   const pr = (subject: string): number => Number(/ Merge pull request #(\d+)\b/.exec(subject)?.[1] ?? /\(#(\d+)\)\s*$/.exec(subject)?.[1] ?? NaN)
   const deletions = blocks(gitIn(root, ['log', ref, '--first-parent', '--diff-filter=D', '--name-only', '--format=%x00%H %s', '--', PR_MD]))
@@ -35,12 +50,14 @@ export function changeHistory(root: string, revertPrs: number[] = [], ref = 'HEA
     const next = added.slice(i + 1).find(o => o.slug === m.slug)
     const from = at.get(m.sha) ?? -1, to = next ? (at.get(next.sha) ?? Infinity) : Infinity
     const labelled = deletions.some(d => d.slug === m.slug && d.n > from && d.n < to)
-    return { ...m, tier: tierOf(root, m.sha, m.slug), reverted: log.includes(`This reverts commit ${m.sha}`) || labelled }
+    // a fix belongs to the latest merge of the change it comes after: one after the change landed again fixes that landing
+    const fixedBy = fixes.filter(f => f.slug === m.slug && descends(root, m.sha, f.sha) && !(next && (f.sha === next.sha || descends(root, next.sha, f.sha)))).map(f => f.sha)
+    return { ...m, tier: tierOf(root, m.sha, m.slug), reverted: log.includes(`This reverts commit ${m.sha}`) || labelled, fixedBy }
   })
 }
 
 export function breaker(rows: ChangeRow[], window: number, maxRate: number): string | null {
   const last = rows.filter(r => r.tier === 0).slice(-window)
-  const reverted = last.filter(r => r.reverted).length
-  return last.length && reverted / last.length > maxRate ? `tier-0 merges reverted: ${reverted} of ${last.length} in the last ${window} (over the risk.maxRevertRate of ${maxRate})` : null
+  const reverted = last.filter(r => r.reverted || r.fixedBy.length).length
+  return last.length && reverted / last.length > maxRate ? `tier-0 merges reverted or fixed forward: ${reverted} of ${last.length} in the last ${window} (over the risk.maxRevertRate of ${maxRate})` : null
 }

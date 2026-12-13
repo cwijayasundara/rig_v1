@@ -45,10 +45,10 @@ test('a merged PR labelled revert that deletes a change\'s pr.md reverts it, onl
   assert.equal(changeHistory(r.dir, [7])[0]!.reverted, false)
 })
 
-const row = (slug: string, tier: ChangeRow['tier'], reverted: boolean): ChangeRow => ({ slug, sha: slug, date: '2026-10-27', tier, reverted })
+const row = (slug: string, tier: ChangeRow['tier'], reverted: boolean, fixedBy: string[] = []): ChangeRow => ({ slug, sha: slug, date: '2026-10-27', tier, reverted, fixedBy })
 
 test('the breaker trips when reverted tier-0 merges in the window exceed the rate, and only looks at tier 0', () => {
-  assert.equal(breaker([row('a', 0, true), row('b', 0, false)], 20, 0.1), 'tier-0 merges reverted: 1 of 2 in the last 20 (over the risk.maxRevertRate of 0.1)')
+  assert.equal(breaker([row('a', 0, true), row('b', 0, false)], 20, 0.1), 'tier-0 merges reverted or fixed forward: 1 of 2 in the last 20 (over the risk.maxRevertRate of 0.1)')
   assert.equal(breaker([row('a', 0, false), row('b', 0, false)], 20, 0.1), null)
   assert.equal(breaker([row('a', 1, true), row('b', null, true)], 20, 0.1), null, 'no tier-0 merges: nothing to judge')
   assert.equal(breaker([row('a', 0, true), row('b', 0, false), row('c', 0, false)], 2, 0.1), null, 'only the last window tier-0 merges count')
@@ -69,4 +69,40 @@ test('a squash-merged revert PR (subject "Title (#N)") counts when labelled', ()
   r.ship('a', T0)
   fs.rmSync(path.join(r.dir, '.rig/changes/a/pr.md')); r.git('add', '-A'); r.git('commit', '-qm', 'Undo the cart change (#42)')
   assert.equal(changeHistory(r.dir, [42])[0]!.reverted, true)
+})
+
+// Fix-forwards are outcomes too (the Claude apps team counted reverts and fix-forwards): a later commit names the change it fixes.
+const fix = (r: ReturnType<typeof repo>, slug: string, subject = 'fix: cart'): string => {
+  fs.writeFileSync(path.join(r.dir, `${slug}-fix.txt`), `fixed ${Math.random()}`); r.git('add', '-A'); r.git('commit', '-qm', `${subject}\n\nFixes-change: ${slug}`)
+  return r.git('rev-parse', 'HEAD')
+}
+
+test('a later commit with a Fixes-change trailer fixes that change forward; another slug or no trailer does not', () => {
+  const r = repo()
+  r.ship('a', T0); r.ship('b', T0)
+  const f = fix(r, 'a')
+  r.git('commit', '-q', '--allow-empty', '-m', 'fix: b, unrelated\n\nFixes: #12')
+  assert.deepEqual(changeHistory(r.dir).map(c => [c.slug, c.reverted, c.fixedBy]), [['a', false, [f]], ['b', false, []]])
+})
+
+test('a fix made on a branch and merged counts, and a trailer before the change landed does not', () => {
+  const r = repo()
+  fix(r, 'a') // names a change that has not shipped yet
+  r.ship('a', T0)
+  r.git('checkout', '-qb', 'side'); const f = fix(r, 'a'); r.git('checkout', '-q', 'main'); r.git('commit', '-q', '--allow-empty', '-m', 'other'); r.git('merge', '-q', '--no-ff', '--no-edit', 'side')
+  assert.deepEqual(changeHistory(r.dir)[0]!.fixedBy, [f])
+})
+
+test('a fix belongs to the landing it follows: a change landed again starts clean', () => {
+  const r = repo()
+  const first = r.ship('a', T0)
+  const f = fix(r, 'a')
+  r.git('revert', '--no-edit', first)
+  r.ship('a', T0, 'ship a again')
+  assert.deepEqual(changeHistory(r.dir, [], 'HEAD', true).map(c => [c.reverted, c.fixedBy]), [[true, [f]], [false, []]])
+})
+
+test('the breaker counts a fixed-forward tier-0 merge like a reverted one', () => {
+  assert.match(breaker([row('a', 0, false, ['f']), row('b', 0, false)], 20, 0.1) ?? '', /reverted or fixed forward: 1 of 2/)
+  assert.equal(breaker([row('a', 1, false, ['f']), row('b', 0, false)], 20, 0.1), null, 'tier 1 never trips it')
 })

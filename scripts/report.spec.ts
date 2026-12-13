@@ -45,7 +45,8 @@ test('report: size, first-pass, reverts, time to approval, waivers and repeat mi
   assert.deepEqual(r.prLines, { median: 20, max: 30 })
   assert.deepEqual(r.firstPass, { measured: 2, clean: 1 }, 'beta failed before it passed; alpha only failed an expected red run')
   assert.equal(r.reverted, 1)
-  assert.deepEqual(r.tiers, { '0': { merged: 0, reverted: 0 }, '1': { merged: 0, reverted: 0 }, '2': { merged: 0, reverted: 0 }, unknown: { merged: 3, reverted: 1 } }, 'bodies with no Risk section count as unknown, never as tier 0')
+  assert.equal(r.fixedForward, 0)
+  assert.deepEqual(r.tiers, { '0': { merged: 0, reverted: 0, fixedForward: 0 }, '1': { merged: 0, reverted: 0, fixedForward: 0 }, '2': { merged: 0, reverted: 0, fixedForward: 0 }, unknown: { merged: 3, reverted: 1, fixedForward: 0 } }, 'bodies with no Risk section count as unknown, never as tier 0')
   assert.deepEqual(r.hoursToApproval, { median: 3, of: 2 })
   assert.equal(r.waiversPerChange, 0.5)
   assert.deepEqual(r.repeat, { classes: 1, changes: 2 })
@@ -63,7 +64,7 @@ test('report: --since drops earlier changes, and what git cannot know is named, 
 test('sdlc report prints the text, and --json the same numbers', () => {
   const json = JSON.parse(sdlc(repo, ['report', '--json']).stdout)
   assert.equal(json.merged, 3)
-  assert.match(sdlc(repo, ['report']).stdout, /rig report: 3 merged change\(s\), 2 with records[\s\S]*reverted\s+1 of 3[\s\S]*by tier \(merged\/reverted\)\s+0: 0\/0, 1: 0\/0, 2: 0\/0, unknown: 3\/1/)
+  assert.match(sdlc(repo, ['report']).stdout, /rig report: 3 merged change\(s\), 2 with records[\s\S]*reverted\s+1 of 3[\s\S]*fixed forward\s+0 of 3[\s\S]*by tier \(merged\/reverted\/fixed forward\)\s+0: 0\/0\/0, 1: 0\/0\/0, 2: 0\/0\/0, unknown: 3\/1\/0/)
 })
 
 test('report: a repo with no shipped changes reports zeros, not errors', () => {
@@ -142,4 +143,15 @@ test('problem records one line, refuses an empty one, and the next session start
   const ctx = JSON.parse(sdlc(repo, ['hook', 'session-start'], { input: JSON.stringify({ session_id: 's1' }) }).stdout).hookSpecificOutput.additionalContext
   assert.match(ctx, /rig problem reported \d{4}-\d{2}-\d{2}: npm test cannot start: node_modules missing/)
   assert.match(ctx, /sdlc\.ts problem "<what>"/)
+})
+
+test('report: a merge a later commit names in a Fixes-change trailer counts as fixed forward, in its tier', () => {
+  const dir = makeRepo()
+  const g = (...a: string[]): string => gitIn(dir, ...a)
+  write(dir, '.rig/changes/cart/pr.md', 'pr\n'); write(dir, '.rig/changes/cart/pr-body.md', '## Risk\n\nTier 0: none of the signals\n')
+  g('add', '-A'); g('commit', '-qm', 'ship cart')
+  g('commit', '-q', '--allow-empty', '-m', 'fix: cart rounding\n\nFixes-change: cart')
+  const r = buildReport(dir)
+  assert.equal(r.fixedForward, 1); assert.deepEqual(r.tiers['0'], { merged: 1, reverted: 0, fixedForward: 1 })
+  assert.match(reportText(r), /fixed forward\s+1 of 1/)
 })

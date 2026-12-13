@@ -148,3 +148,16 @@ test('a case whose defect pattern is not a valid regex is a bad case, not a sile
   fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), confirmed: true, defect: { file: 'src/cart.js', pattern: 'sign(' } }))
   assert.deepEqual(readCases(s.dir), { cases: [], bad: [name] })
 })
+
+test('a fixed-forward merge becomes a candidate too, naming its outcome and the fixing commit; a revert says revert', () => {
+  const s = shop()
+  const sha = s.ship('cart-total')
+  fs.writeFileSync(path.join(s.dir, 'src/cart.js'), 'export const total = xs => xs.reduce((a, b) => a + b, 0)\n'); s.git('add', '-A'); s.git('commit', '-qm', 'fix: cart total\n\nFixes-change: cart-total')
+  const fixSha = s.git('rev-parse', 'HEAD')
+  const gone = s.ship('cart-tax'); s.git('revert', '--no-edit', gone)
+  const r = writeCandidates(s.dir)
+  assert.deepEqual(r.added, [`cart-total-${sha.slice(0, 7)}.json`, `cart-tax-${gone.slice(0, 7)}.json`])
+  const read_ = (n: string): ReviewCase => JSON.parse(fs.readFileSync(path.join(caseDir(s.dir), n), 'utf8')) as ReviewCase
+  assert.deepEqual([read_(r.added[0]!).outcome, read_(r.added[0]!).fixedBy], ['fix-forward', [fixSha]])
+  assert.deepEqual([read_(r.added[1]!).outcome, read_(r.added[1]!).fixedBy], ['revert', undefined])
+})

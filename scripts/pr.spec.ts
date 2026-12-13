@@ -456,3 +456,16 @@ test('pr --no-wiki ships without touching the wiki', () => {
   assert.equal(r.code, 0, r.stderr)
   assert.ok(!fs.existsSync(path.join(repo, '.rig/wiki.json')))
 })
+
+test('pr --fixes adds a Fixes-change trailer naming a shipped change, and refuses itself, a missing change or no value', () => {
+  approvedChange(repo, 'demo')
+  write(repo, 'test/a.test.js', '// B1\n')
+  verified(repo, 'demo')
+  write(repo, '.rig/changes/cart/pr.md', 'pr\n')
+  assert.match(sdlc(repo, ['pr', 'demo', '--message', 'fix: demo', '--fixes', 'demo']).stderr, /does not fix itself/)
+  assert.match(sdlc(repo, ['pr', 'demo', '--message', 'fix: demo', '--fixes', 'nosuch']).stderr, /no change named nosuch/)
+  const r = sdlc(repo, ['pr', 'demo', '--message', 'fix: demo', '--fixes', 'cart'])
+  assert.equal(r.code, 0, r.stderr)
+  assert.equal(gitIn(repo, 'log', '-1', '--format=%s').trim(), 'fix: demo')
+  assert.match(gitIn(repo, 'log', '-1', '--format=%B'), /\n\nFixes-change: cart\s*$/)
+})
