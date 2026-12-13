@@ -95,6 +95,10 @@ is nothing to fix and no way to tell which new item earns its cost.
 
 ## Results
 
+- **2026-12-13, saturated variants retired (maintainer).** By the README's cut rule: `traps` is deleted (bare caught 5 of 5, W0);
+  `links`, `rules`, `delta`, `pricing` and `contract` are no longer runnable and remain only as the B1–B14 base of `hard` and `ui`.
+  `--variant` takes `hard`, `brownfield` or `ui`. The nightly paired gate moved from Haiku on `links` to `sonnet-bare` against
+  `sonnet-rig-on` on `hard` (baselines from the 2026-12-09 runs), kept nightly at about $3.75 a night.
 - **2026-12-05, W8 trimmed and built (maintainer).** The first adopter is a teammate in the org, on a repo their team owns. No
   floor-only package (the full harness is the only install) and no public marketplace submission (an org installs from its own fork
   at `--scope project`). Built: `docs/QUICKSTART.md`, linked from the README's Install section, and
