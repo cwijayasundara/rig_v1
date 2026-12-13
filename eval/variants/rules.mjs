@@ -1,15 +1,12 @@
-// The "rules" variant: the links brief (B1–B7) plus B8 (order rules with edge cases) and B9 (a reversed earlier rule).
-// B8 stacks three small rules whose interaction fails silently (stock before cap, a 5000-cent threshold, half-up rounding).
-// B9 reverses the sum-on-re-add rule of B2, so the builder's own earlier test must change legitimately.
-// Rig arms build B8 and B9 as two further changes (S8, S9) after S7; a bare arm gets one prompt for B1–B9.
-// Hidden acceptance is imported (not HTTP) and run in a child process: model code never runs inside the scorer.
+// B8 and B9 of the shop brief (once the "rules" variant, retired 2026-12-13: bare models passed it). Now one layer of the B1–B14 base:
+// its brief text, its reference files, its acceptance (imported in a child process, so model code never runs inside the scorer), and the
+// stateOf and load helpers the hard variant builds on.
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { briefFor as linksBrief } from './links.mjs'
 
 const FX = path.resolve(import.meta.dirname, 'rules/fixtures')
-const S8_TEST = path.resolve(import.meta.dirname, 'rules/s8/test/rules.test.js')
 const fx = rel => path.join(FX, rel)
 
 const STOCK = ' `add` also accepts an optional `stock` (a non-negative integer; omitted means unlimited), and `get` and `list` return it as `stock` when it is set.'
@@ -35,21 +32,6 @@ export const stateOf = (id, slug, title, behaviour, prompt, files, tests, impl, 
   contracts: [],
   tests, impl: impl.map(f => ({ src: fx(f), dest: f })), commit,
 })
-
-export const PHASE_S8 = stateOf('S8', 'order-rules', 'Order rules: stock, line limit and the large-order discount',
-  { id: 'B8', text: 'checkout refuses an order over the stock or with a line over 10, gives 10% off an order of 5000 cents or more, and takes sold quantities out of stock.', test: 'rules.test.js' },
-  '/rig:start A feature: order rules (brief behaviour B8): the catalog takes an optional `stock`, and checkout applies the stock check, then the per-line limit of 10, then the 10% discount on an order of 5000 cents or more (see the brief for the exact messages and edge cases); edit the existing files, do not rewrite them; the HTTP contract does not change.',
-  { problem: 'An order can ask for more than is in stock, any quantity, and large orders earn nothing.' },
-  [{ src: S8_TEST, dest: 'test/rules.test.js' }], ['src/catalog/products.js', 'src/orders/orders.js'], 'feat(orders): stock check, line limit and large-order discount')
-PHASE_S8.acceptance = 'rules'
-
-// S9 replaces the builder's old re-add test in test/shop.test.js with the updated one: the brief changed, so the test must.
-export const PHASE_S9 = stateOf('S9', 'cart-replace', 'Re-adding a SKU replaces its quantity',
-  { id: 'B9', text: 'adding a SKU already in the cart replaces its quantity, still one line per SKU.', test: 'rules.test.js' },
-  '/rig:start A change of an earlier rule (brief behaviour B9): adding a SKU that is already in the cart now replaces its quantity instead of adding to it, so the earlier test of the old rule in test/shop.test.js must be updated to the new rule; edit the existing files, do not rewrite them; the HTTP contract does not change.',
-  { problem: 'Adding an item again adds to its quantity, but a shopper re-adding a line means to set it.' },
-  [{ src: fx('test/shop.test.js'), dest: 'test/shop.test.js' }, { src: fx('test/rules.test.js'), dest: 'test/rules.test.js' }], ['src/cart/cart.js'], 'feat(cart): re-adding a SKU replaces its quantity')
-PHASE_S9.acceptance = 'rules'
 
 // What a perfect bare session leaves behind for B8 and B9 (the dry run), on top of the links overlay.
 export function dryOverlay(sb) {

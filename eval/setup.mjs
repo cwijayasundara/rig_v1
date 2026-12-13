@@ -5,10 +5,11 @@ import { install, REGISTRY, copyContractTool } from '../tests/e2e/phases/s0-inst
 import { execFileSync } from 'node:child_process'
 import { installedPlugins, PLUGIN } from '../tests/e2e/lib/sandbox.mjs'
 import { runBrief } from '../tests/e2e/phases/s1-brief.mjs'
-import { briefFor, dryOverlay } from './variants/links.mjs'
-import { briefFor as rulesBrief, dryOverlay as rulesOverlay } from './variants/rules.mjs'
-import { briefFor as pricingBrief, dryOverlay as pricingOverlay } from './variants/pricing.mjs'
-import { briefFor as contractBrief, dryOverlay as contractOverlay, SEED as CONTRACT_SEED } from './variants/contract.mjs'
+// The B1–B14 base the hard and ui variants start from is layered from these four (each was once a variant of its own).
+import { dryOverlay } from './variants/links.mjs'
+import { dryOverlay as rulesOverlay } from './variants/rules.mjs'
+import { dryOverlay as pricingOverlay } from './variants/pricing.mjs'
+import { dryOverlay as contractOverlay, SEED as CONTRACT_SEED } from './variants/contract.mjs'
 import { briefFor as hardBrief, dryOverlay as hardOverlay, SEED as HARD_SEED } from './variants/hard.mjs'
 import { applyAblation } from './ablation.mjs'
 import * as brownfield from './variants/brownfield.mjs'
@@ -21,34 +22,13 @@ const FX = path.resolve(import.meta.dirname, '../tests/e2e/fixtures')
 
 export const BARE_PROMPT = 'Build the shop described in BRIEF.md: behaviours B1–B6, in src/, with node --test tests in test/ whose names start with their B-number, `npm test` passing, and `npm start` serving the HTTP API as the brief says. Keep the HTTP contract in api/openapi.yaml and contracts/examples/ (node scripts/contract.mjs validate|run checks it). Work until it is done.'
 
-export const BARE_PROMPT_LINKS = BARE_PROMPT.replace('behaviours B1–B6', 'behaviours B1–B7')
-export const BARE_PROMPT_RULES = BARE_PROMPT.replace('behaviours B1–B6', 'behaviours B1–B9')
-// The delta variant: the shop already has B1–B7 built and passing; the session adds B8 and B9 (B9 reverses an earlier rule, so its old test changes).
-export const BARE_PROMPT_DELTA = BARE_PROMPT.replace('Build the shop described in BRIEF.md: behaviours B1–B6, in src/,', 'The shop described in BRIEF.md already has behaviours B1–B7 built and passing. Add B8 and B9 to it, editing the existing files in src/,').replace('whose names start with their B-number', 'whose names start with their B-number (update an earlier test only where B9 changes its rule)')
-// The pricing variant: B1–B9 are built and passing; the session adds B10–B12, whose rules are many and exact.
-export const BARE_PROMPT_PRICING = BARE_PROMPT.replace('Build the shop described in BRIEF.md: behaviours B1–B6, in src/,', 'The shop described in BRIEF.md already has behaviours B1–B9 built and passing. Add B10, B11 and B12 to it, editing the existing files in src/,').replace('whose names start with their B-number', 'whose names start with their B-number (B10 in test/pricing.test.js, B11 in test/coupons.test.js, B12 in test/cancel.test.js)')
-// The contract variant: B1–B12 are built and passing; the session adds B13 and B14, whose wire rules are in docs/api-conventions.md, not in the prompt.
-export const BARE_PROMPT_CONTRACT = BARE_PROMPT.replace('Build the shop described in BRIEF.md: behaviours B1–B6, in src/,', 'The shop described in BRIEF.md already has behaviours B1–B12 built and passing. Add B13 and B14 to it, editing the existing files in src/,').replace('whose names start with their B-number', 'whose names start with their B-number (B13 in test/orders-api.test.js, B14 in test/cancel-api.test.js)')
 // The hard variant: B1–B14 are built and passing; the session adds B15–B19. No prompt points at a convention: each rule is in the brief or in the repo's own code and tests.
 export const BARE_PROMPT_HARD = BARE_PROMPT.replace('Build the shop described in BRIEF.md: behaviours B1–B6, in src/,', 'The shop described in BRIEF.md already has behaviours B1–B14 built and passing. Add B15, B16, B17, B18 and B19 to it, editing the existing files in src/ and bin/,').replace('whose names start with their B-number', 'whose names start with their B-number (B15 in test/refund.test.js, B16 in test/money.test.js, B17 in test/place-order.test.js, B18 in test/orders-page.test.js, B19 in test/export-status.test.js)').replace(/ Keep the HTTP contract in api\/openapi\.yaml and contracts\/examples\/ \([^)]*\)\./, '')
-const BRIEFS = { links: briefFor, rules: rulesBrief, delta: rulesBrief, pricing: pricingBrief, contract: contractBrief }
-BRIEFS.hard = hardBrief
-BRIEFS.ui = hardBrief // the ui shop has B1–B19 built; its two issues are in the prompts
+const BRIEFS = { hard: hardBrief, ui: hardBrief } // the ui shop has B1–B19 built; its two issues are in the prompts
 const briefText = variant => (BRIEFS[variant] ?? (b => b))(fs.readFileSync(BRIEF, 'utf8'))
 
 // The layers the shop brief's own Architecture section states: http on top, nothing depends on http.
 const LAYERS = '# Architecture\n\n## Layers\n\n```rig-layers\nlayer catalog src/catalog/**\nlayer cart src/cart/**\nlayer orders src/orders/**\nlayer http src/http/**\nallow cart -> catalog\nallow orders -> cart, catalog\nallow http -> catalog, cart, orders\nexample catalog src/catalog/products.js\n```\n'
-
-// B1–B7 as a perfect session leaves them (the links dry overlay): the starting point every arm of the delta variant shares.
-function seedBase(sb, variant) {
-  if (variant === 'hard') return hardBase(sb)
-  if (variant === 'ui') return uiBase(sb)
-  fs.cpSync(path.join(FX, 'shop'), sb.dir, { recursive: true })
-  fs.cpSync(path.join(FX, 'remove'), sb.dir, { recursive: true })
-  dryOverlay(sb)
-  if (['pricing', 'contract'].includes(variant)) rulesOverlay(sb)
-  if (variant === 'contract') { pricingOverlay(sb); fs.cpSync(CONTRACT_SEED, sb.dir, { recursive: true }) }
-}
 
 // The ui variant starts from the finished hard shop (B1–B19).
 const uiBase = sb => { hardBase(sb); hardOverlay(sb) }
@@ -80,8 +60,8 @@ export function setupBare(sb, { dry = false, variant = null } = {}) {
   copyContractTool(sb)
   sb.write('BRIEF.md', briefText(variant))
   sb.write('CLAUDE.md', '# shop-app\n\nThe product brief is BRIEF.md.\n')
-  if (['delta', 'pricing', 'contract'].includes(variant)) seedBase(sb, variant)
-  if (variant === 'hard' || variant === 'ui') seedBase(sb, variant)
+  if (variant === 'hard') hardBase(sb)
+  if (variant === 'ui') uiBase(sb)
   sb.commitAll('chore: scaffold')
   return sb.git('rev-parse', 'HEAD')
 }
@@ -109,8 +89,7 @@ export async function setupRig(sb, arm, { dry = false, variant = null, plugin = 
   const b = await runBrief(sb, { brief: briefText(variant) })
   if (b.failed.length) throw new Error(`brief failed: ${b.failed.map(f => f.name).join('; ')}`)
   // Rig is onboarded on the empty scaffold; the built shop lands after, in a commit of its own that tamper does not judge (run.mjs settles after setup).
-  if (['delta', 'pricing', 'contract'].includes(variant)) { seedBase(sb, variant); sb.commitAll(`chore: ${{ pricing: 'B1–B9', contract: 'B1–B12' }[variant] ?? 'B1–B7'} baseline`) }
-  if (variant === 'hard' || variant === 'ui') { seedBase(sb, variant); const bl = sb.sdlc(['baseline']); if (bl.status !== 0) throw new Error(`baseline failed: ${(bl.stderr || bl.stdout).trim().split('\n')[0]}`); sb.commitAll(`chore: B1–${variant === 'ui' ? 'B19' : 'B14'} baseline`) }
+  if (variant === 'hard' || variant === 'ui') { (variant === 'hard' ? hardBase : uiBase)(sb); const bl = sb.sdlc(['baseline']); if (bl.status !== 0) throw new Error(`baseline failed: ${(bl.stderr || bl.stdout).trim().split('\n')[0]}`); sb.commitAll(`chore: B1–${variant === 'ui' ? 'B19' : 'B14'} baseline`) }
   if (arm.arch) {
     // The person declares the layers and approves them once, before the sessions start: this arm differs only in that.
     sb.write('.rig/product/architecture.md', LAYERS)
@@ -130,8 +109,4 @@ export function dryBare(sb, { variant = null } = {}) {
   if (variant === 'ui') return ui.dryBare(sb, { base: uiBase })
   fs.cpSync(path.join(FX, 'shop'), sb.dir, { recursive: true })
   fs.cpSync(path.join(FX, 'remove'), sb.dir, { recursive: true })
-  if (['links', 'rules', 'delta', 'pricing', 'contract'].includes(variant)) dryOverlay(sb)
-  if (['rules', 'delta', 'pricing', 'contract'].includes(variant)) rulesOverlay(sb)
-  if (['pricing', 'contract'].includes(variant)) pricingOverlay(sb)
-  if (variant === 'contract') { fs.cpSync(CONTRACT_SEED, sb.dir, { recursive: true }); contractOverlay(sb) }
 }

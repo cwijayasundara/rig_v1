@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { orderArms, runOne, sessionTrace, phasesFor, taskOf } from './run.mjs'
+import { orderArms, runOne, sessionTrace } from './run.mjs'
 import { spawnSync } from 'node:child_process'
 import { execFileSync } from 'node:child_process'
-import { setupBare, setupRig, modelsSupported, dryBare, BARE_PROMPT_DELTA, BARE_PROMPT_PRICING, BARE_PROMPT_CONTRACT } from './setup.mjs'
+import { setupBare, setupRig, modelsSupported, dryBare } from './setup.mjs'
 import { createSandbox } from '../tests/e2e/lib/sandbox.mjs'
 import { EVAL_ALLOW, nextRunAllowed, resultsAllowed } from './lib/cli.mjs'
 import { ARMS } from './arms.mjs'
@@ -60,19 +60,20 @@ test('P4: the bare prompt sets no shell-shape rule; every arm gets the read-only
   for (const r of ['Bash(head *)', 'Bash(rg *)', 'Bash(gh pr list *)']) assert.ok(EVAL_ALLOW.includes(r), r)
 })
 
+// Retired 2026-12-13: bare models passed these, so they cannot show a lift. Their code is now only the hard base.
+test('retired variants are refused, not run as the default shop', () => {
+  for (const v of ['links', 'rules', 'delta', 'pricing', 'contract', 'traps']) {
+    const r = spawnSync(process.execPath, [path.join(import.meta.dirname, 'run.mjs'), '--dry', '--runs', '1', '--variant', v], { encoding: 'utf8' })
+    assert.equal(r.status, 2, `${v}: ${r.stdout}${r.stderr}`)
+    assert.match(r.stderr, /--variant must be: hard, brownfield or ui/)
+  }
+})
+
 test('orderArms: the same seed repeats an order, and across runs no arm is always first', () => {
   assert.deepEqual(orderArms(ARMS, 7, 1).map(a => a.id), orderArms(ARMS, 7, 1).map(a => a.id))
   const firsts = new Set([1, 2, 3, 4, 5, 6, 7, 8].map(n => orderArms(ARMS, 7, n)[0].id))
   assert.ok(firsts.size > 1, [...firsts].join())
   assert.deepEqual(orderArms(ARMS, 7, 2).map(a => a.id).sort(), ARMS.map(a => a.id).sort())
-})
-
-test('a dry rules run is accepted with full marks for a rig arm and a bare arm at $0', async () => {
-  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'rig-eval-run-'))
-  for (const id of ['haiku-rig', 'haiku-bare']) {
-    const row = await runOne(ARMS.find(a => a.id === id), 1, { dry: true, out, capRunUsd: 6, variant: 'rules' })
-    assert.deepEqual([row.accepted, row.checks, row.of, row.rules.b8, row.rules.b9, row.usd, row.error], [true, 11, 11, 6, true, 0, undefined], JSON.stringify(row))
-  }
 })
 
 test('sessionTrace: one entry per session with its label, cost, turns, denied tools, agents and per-model cost', () => {
@@ -99,48 +100,7 @@ test('a row records the turns and the cache reads and writes of all its sessions
   assert.deepEqual([row.turns, row.cacheReadTokens, row.cacheWriteTokens], [7, 300, 30], JSON.stringify(row))
 })
 
-// The delta variant (eval 2026-10-31): the rules task from a finished B1-B7 shop, so a rig arm pays for B8 and B9 only, not for S2, S3 and S7 as well.
-test('delta: rig arms build only B8 and B9, and the task is scored as rules', () => {
-  assert.deepEqual(phasesFor('delta').map(p => p.id), ['S8', 'S9'])
-  assert.deepEqual(phasesFor('rules').map(p => p.id), ['S2', 'S3', 'S7', 'S8', 'S9'])
-  assert.equal(taskOf('delta'), 'rules')
-  assert.equal(taskOf('links'), 'links')
-})
-
-test('delta: every arm starts with B1-B7 built and committed, and none of B8-B9', () => {
-  const sb = createSandbox({ name: 'delta-seed', out: fs.mkdtempSync(path.join(os.tmpdir(), 'rig-eval-seed-')) })
-  setupBare(sb, { dry: true, variant: 'delta' })
-  for (const f of ['src/cart/cart.js', 'src/http/handler.js', 'test/links.test.js']) assert.ok(fs.existsSync(path.join(sb.dir, f)), f)
-  assert.ok(!fs.existsSync(path.join(sb.dir, 'test/rules.test.js')))
-  assert.equal(sb.git('status', '--porcelain').trim(), '', 'the seed is committed in the base')
-  assert.match(BARE_PROMPT_DELTA, /already[^.]*B1–B7[^]*B8[^]*B9/)
-})
-
-test('a dry delta run is accepted with full marks for a rig arm and a bare arm at $0', async () => {
-  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'rig-eval-run-'))
-  for (const id of ['haiku-rig', 'haiku-bare']) {
-    const row = await runOne(ARMS.find(a => a.id === id), 1, { dry: true, out, capRunUsd: 6, variant: 'delta' })
-    assert.deepEqual([row.accepted, row.checks, row.of, row.rules.b8, row.rules.b9, row.usd, row.error], [true, 11, 11, 6, true, 0, undefined], JSON.stringify(row))
-  }
-})
-
-// The pricing variant (eval 2026-10-31): B10-B12 on a built B1-B9 shop, a task with many exact rules.
-test('pricing: rig builds B10-B12 as three changes, and every arm starts from the built B1-B9 shop', () => {
-  assert.deepEqual(phasesFor('pricing').map(p => p.id), ['S10', 'S11', 'S12'])
-  const sb = createSandbox({ name: 'pricing-seed', out: fs.mkdtempSync(path.join(os.tmpdir(), 'rig-eval-seed-')) })
-  setupBare(sb, { dry: true, variant: 'pricing' })
-  for (const f of ['src/orders/orders.js', 'test/rules.test.js', 'test/links.test.js']) assert.ok(fs.existsSync(path.join(sb.dir, f)), f)
-  assert.ok(!fs.existsSync(path.join(sb.dir, 'test/pricing.test.js')) && !/cancelOrder/.test(fs.readFileSync(path.join(sb.dir, 'src/orders/orders.js'), 'utf8')))
-  assert.match(BARE_PROMPT_PRICING, /already[^.]*B1–B9[^]*B10[^]*B11[^]*B12/)
-})
-
-test('a dry pricing run is accepted with full marks (25 of 25) for a rig arm and a bare arm at $0', async () => {
-  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'rig-eval-run-'))
-  for (const id of ['haiku-rig', 'haiku-bare']) {
-    const row = await runOne(ARMS.find(a => a.id === id), 1, { dry: true, out, capRunUsd: 6, variant: 'pricing' })
-    assert.deepEqual([row.accepted, row.checks, row.of, row.pricing?.b10, row.pricing?.b11, row.pricing?.b12, row.usd, row.error], [true, 25, 25, 5, 5, 4, 0, undefined], JSON.stringify(row))
-  }
-})
+// The pricing and contract acceptances score every hard run's B1–B14 base.
 
 test('pricing checks: the reference passes all 14, and each plausible slip is caught by the check that names it', async () => {
   const { pricingChecks } = await import('./variants/pricing.mjs')
@@ -164,26 +124,6 @@ test('pricing checks: the reference passes all 14, and each plausible slip is ca
   for (const [name, [mutate, group]] of Object.entries(slips)) {
     const r = await pricingChecks(build(mutate))
     assert.ok(r[group] < ref[group], `${name}: ${group} still ${r[group]}`)
-  }
-})
-
-// The contract variant (eval 2026-10-31): B13-B14, the orders over HTTP, with the wire rules in a repo document, not in the prompt.
-test('contract: rig builds B13 and B14 as two changes, from a base that has B1-B12 and the conventions document but no orders routes', () => {
-  assert.deepEqual(phasesFor('contract').map(p => p.id), ['S13', 'S14'])
-  const sb = createSandbox({ name: 'contract-seed', out: fs.mkdtempSync(path.join(os.tmpdir(), 'rig-eval-seed-')) })
-  setupBare(sb, { dry: true, variant: 'contract' })
-  for (const f of ['docs/api-conventions.md', 'src/orders/orders.js', 'test/pricing.test.js', 'scripts/contract.mjs']) assert.ok(fs.existsSync(path.join(sb.dir, f)), f)
-  const handler = fs.readFileSync(path.join(sb.dir, 'src/http/handler.js'), 'utf8')
-  assert.ok(!/['"`]\/orders/.test(handler) && !fs.existsSync(path.join(sb.dir, 'test/orders-api.test.js')))
-  assert.match(BARE_PROMPT_CONTRACT, /already[^.]*B1–B12[^]*B13[^]*B14/)
-  assert.match(fs.readFileSync(path.join(sb.dir, 'BRIEF.md'), 'utf8'), /docs\/api-conventions\.md/)
-})
-
-test('a dry contract run is accepted with full marks (42 of 42) for a rig arm and a bare arm at $0', async () => {
-  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'rig-eval-run-'))
-  for (const id of ['haiku-rig', 'haiku-bare']) {
-    const row = await runOne(ARMS.find(a => a.id === id), 1, { dry: true, out, capRunUsd: 6, variant: 'contract' })
-    assert.deepEqual([row.accepted, row.checks, row.of, row.contract?.b13, row.contract?.b14, row.contract?.files, row.usd, row.error], [true, 42, 42, 8, 7, 2, 0, undefined], JSON.stringify(row))
   }
 })
 

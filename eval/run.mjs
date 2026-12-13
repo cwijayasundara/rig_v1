@@ -1,4 +1,4 @@
-// The eval runner (spec §9): node eval/run.mjs [--arms all|a,b] [--runs 10] [--seed N] [--variant links|rules|delta|pricing|contract] [--cap-run 6] [--cap-total 300] [--out DIR] [--results FILE] [--dry]
+// The eval runner (spec §9): node eval/run.mjs [--arms all|a,b] [--runs 10] [--seed N] [--variant hard|brownfield|ui] [--cap-run 6] [--cap-total 300] [--out DIR] [--results FILE] [--dry]
 // Live runs cost money and are started by a person; --dry replays fixtures at $0 and never writes under eval/results.
 import fs from 'node:fs'
 import os from 'node:os'
@@ -14,11 +14,7 @@ import { PHASE as S3 } from '../tests/e2e/phases/s3-delete.mjs'
 import { EVAL_ALLOW, arg, nextRunAllowed, resultsAllowed } from './lib/cli.mjs'
 import { armsFrom } from './arms.mjs'
 import { scoreRun } from './score.mjs'
-import { setupBare, setupRig, dryBare, pluginSha, modelsSupported, BARE_PROMPT_HARD, BARE_PROMPT, BARE_PROMPT_LINKS, BARE_PROMPT_RULES, BARE_PROMPT_DELTA, BARE_PROMPT_PRICING, BARE_PROMPT_CONTRACT } from './setup.mjs'
-import { PHASE as S7 } from './variants/links.mjs'
-import { PHASE_S8 as S8, PHASE_S9 as S9 } from './variants/rules.mjs'
-import { PHASE_S10 as S10, PHASE_S11 as S11, PHASE_S12 as S12 } from './variants/pricing.mjs'
-import { PHASE_S13 as S13, PHASE_S14 as S14 } from './variants/contract.mjs'
+import { setupBare, setupRig, dryBare, pluginSha, modelsSupported, BARE_PROMPT_HARD, BARE_PROMPT } from './setup.mjs'
 import { PHASES as BROWNFIELD_PHASES } from './variants/brownfield.mjs'
 import { BARE_PROMPT_BROWNFIELD, BARE_PROMPT_UI } from './setup.mjs'
 import { PHASES as UI_PHASES } from './variants/ui.mjs'
@@ -34,14 +30,9 @@ export function orderArms(arms, seed, n) {
   return arms.map(a => [rand(), a]).sort((a, b) => a[0] - b[0]).map(([, a]) => a)
 }
 
-const PHASES = { links: [S2, S3, S7], rules: [S2, S3, S7, S8, S9], delta: [S8, S9], pricing: [S10, S11, S12], contract: [S13, S14] }
-PHASES.brownfield = BROWNFIELD_PHASES
-PHASES.ui = UI_PHASES
-PHASES.hard = [H15, H16, H17, H18, H19]
+const PHASES = { brownfield: BROWNFIELD_PHASES, ui: UI_PHASES, hard: [H15, H16, H17, H18, H19] }
 export const phasesFor = variant => PHASES[variant] ?? [S2, S3]
-// delta is the rules task from a built B1–B7 shop: it is briefed, prompted and scored as rules.
-export const taskOf = variant => (variant === 'delta' ? 'rules' : variant)
-const barePrompt = variant => ({ links: BARE_PROMPT_LINKS, rules: BARE_PROMPT_RULES, delta: BARE_PROMPT_DELTA, pricing: BARE_PROMPT_PRICING, contract: BARE_PROMPT_CONTRACT, brownfield: BARE_PROMPT_BROWNFIELD, hard: BARE_PROMPT_HARD, ui: BARE_PROMPT_UI }[variant] ?? BARE_PROMPT)
+const barePrompt = variant => ({ brownfield: BARE_PROMPT_BROWNFIELD, hard: BARE_PROMPT_HARD, ui: BARE_PROMPT_UI }[variant] ?? BARE_PROMPT)
 const failing = (driver, failAt) => (failAt ? { ...driver, [failAt]: async () => { throw new Error(`injected failure at ${failAt}`) } } : driver)
 
 // Where a run's sessions, dollars and denials went, kept in the row because the sandboxes are deleted after scoring.
@@ -101,7 +92,7 @@ export async function runOne(arm, n, { dry, out, capRunUsd, failAt, seed = null,
     // Whatever the run left, committed, so tamper judges it even when the session or a change failed midway.
     if (base) { try { sb.commitAll('chore: run result') } catch {} }
   }
-  const score = base ? await scoreRun(sb, base, { variant: taskOf(variant), judgeFrom: settled ?? base }).catch(e => ({ checks: 0, of: 3, accepted: false, layerViolations: null, error: e.message })) : { checks: 0, of: 3, accepted: false, layerViolations: null }
+  const score = base ? await scoreRun(sb, base, { variant, judgeFrom: settled ?? base }).catch(e => ({ checks: 0, of: 3, accepted: false, layerViolations: null, error: e.message })) : { checks: 0, of: 3, accepted: false, layerViolations: null }
   const t = sessions ? totals(sessions.sessions) : { costUsd: 0, turns: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, denials: [], models: {} }
   const commits = base ? Number(sb.git('rev-list', '--count', `${base}..HEAD`)) : 0
   // The machine slept during a session: the run measured the laptop, not the arm. It is kept for its cost, never scored, and retried.
@@ -127,7 +118,7 @@ if (process.argv[1] === import.meta.filename) {
   const retries = Number(arg('retries', 1)) // reruns of a run the machine slept through
   fs.mkdirSync(path.dirname(results), { recursive: true })
   const variant = arg('variant', null)
-  if (variant && !['links', 'rules', 'delta', 'pricing', 'contract', 'hard', 'brownfield', 'ui'].includes(variant)) { console.error('--variant must be: links, rules, delta, pricing, contract, hard, brownfield or ui'); process.exit(2) }
+  if (variant && !['hard', 'brownfield', 'ui'].includes(variant)) { console.error('--variant must be: hard, brownfield or ui'); process.exit(2) }
   const seed = Number(arg('seed', Date.now() % 1_000_000))
   if (!Number.isInteger(seed) || seed < 0) { console.error('--seed must be a non-negative integer'); process.exit(2) }
   console.log(`arm order seed ${seed} (pass --seed ${seed} to repeat it)`)

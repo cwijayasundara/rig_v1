@@ -1,21 +1,15 @@
-// The "contract" variant: B13-B14, the orders over HTTP, on a built B1-B12 shop.
-// Why it exists (eval 2026-10-31): bare Sonnet and bare Haiku pass the pricing task 8 of 8, so a ceiling hid any lift from rig. Here the
-// wire rules are not in the prompt: they are in docs/api-conventions.md (committed in the base), and the contract tool in the repo
-// (scripts/contract.mjs) has quirks a model finds only by running it. This is the article's failure shape (exact error types, status order,
-// header details, a contract file kept in step), the thing a harness with a contract sensor is for.
-// Every arm starts from the same built shop. Rig builds B13 and B14 as two changes (S13, S14); a bare arm gets one prompt.
-// Hidden acceptance imports and runs the model's code in child processes, one per check: model code never runs inside the scorer, and
-// no check sees another's orders.
+// B13-B14 of the shop brief, the orders over HTTP (once the "contract" variant, retired 2026-12-13: bare models passed it). Now the top
+// layer of the B1–B14 base: its brief text, the seed with docs/api-conventions.md, its reference files and its checks, which run the
+// model's code in child processes, one per check, so no check sees another's orders.
 import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { briefFor as pricingBrief } from './pricing.mjs'
-import { stateOf, load } from './rules.mjs'
+import { load } from './rules.mjs'
 import { start, stop } from '../../tests/e2e/fixtures/tooling/scripts/contract.mjs'
 
 const HERE = import.meta.dirname
 const FX = path.join(HERE, 'contract/fixtures')
-const STAGE = path.join(HERE, 'contract/stages/s13')
 export const SEED = path.join(HERE, 'contract/seed')
 
 const WIRE = ' **Orders over HTTP (B13, B14).** The HTTP API also serves the orders: `GET /orders`, `GET /orders/<id>` and `POST /orders/<id>/cancel`. Their wire format is fixed by `docs/api-conventions.md`, which is part of this brief: follow it exactly. The handler now receives the request headers and may return response headers, as that document says.'
@@ -28,28 +22,6 @@ export function briefFor(base) {
     .replace(/(- B12: [^\n]*\n)/, `$1${B13}\n${B14}\n`)
     .replace('B12: test/cancel.test.js.', 'B12: test/cancel.test.js. B13: test/orders-api.test.js. B14: test/cancel-api.test.js.')
 }
-
-const ALL = ['src/http/handler.js', 'src/orders/orders.js', 'src/server.js']
-const filesOf = (dir, rel) => fs.readdirSync(path.join(dir, rel)).map(f => path.join(rel, f))
-const phase = (id, slug, title, behaviour, prompt, problem, test, implFrom, contracts) => ({
-  ...stateOf(id, slug, title, behaviour, prompt, { problem }, [{ src: path.join(FX, `test/${test}`), dest: `test/${test}` }], ALL, `feat(http): ${title.toLowerCase()}`),
-  impl: ALL.map(f => ({ src: path.join(implFrom(f), f), dest: f })),
-  contracts,
-})
-const TAIL = 'the exact wire rules are in docs/api-conventions.md; edit the existing files, do not rewrite them; keep api/openapi.yaml and contracts/examples/ in step so `node scripts/contract.mjs validate` and `run` pass.'
-const contractFiles = (dir, names) => [{ src: path.join(dir, 'api/openapi.yaml'), dest: 'api/openapi.yaml' }, ...names.map(n => ({ src: path.join(dir, 'contracts/examples', n), dest: `contracts/examples/${n}` }))]
-
-export const PHASE_S13 = phase('S13', 'orders-read-api', 'Read the orders over HTTP',
-  { id: 'B13', text: 'GET /orders pages newest first with a cursor, GET /orders/<id> has a version and an etag, errors are problem documents, every response has a request id.', test: 'orders-api.test.js' },
-  `/rig:start A feature: read the orders over HTTP (brief behaviour B13): GET /orders and GET /orders/<id>, with problem-document errors, 405 with allow, an etag and 304, and a request id; ${TAIL}`,
-  'An order can be placed but not looked at over HTTP.', 'orders-api.test.js', f => (f.endsWith('handler.js') ? STAGE : FX),
-  contractFiles(STAGE, ['08-list-orders.json', '09-get-order.json', '10-unknown-order.json', '11-orders-wrong-method.json']))
-export const PHASE_S14 = phase('S14', 'orders-cancel-api', 'Cancel an order over HTTP',
-  { id: 'B14', text: 'POST /orders/<id>/cancel needs if-match, answers 404, 428, 412 and 409 in that order, and honours an idempotency key.', test: 'cancel-api.test.js' },
-  `/rig:start A feature: cancel an order over HTTP (brief behaviour B14): POST /orders/<id>/cancel with if-match and an optional idempotency-key; ${TAIL}`,
-  'An order can be cancelled in code but not over HTTP, and a retry could cancel twice.', 'cancel-api.test.js', () => FX,
-  contractFiles(FX, ['12-cancel-needs-if-match.json']))
-for (const ph of [PHASE_S13, PHASE_S14]) ph.acceptance = 'contract'
 
 // What a perfect bare session leaves behind for B13 and B14 (the dry run): the reference files, without the stage copies.
 export function dryOverlay(sb) {
