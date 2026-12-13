@@ -102,7 +102,8 @@ test('CI reviews the delta only, with a turn cap, no lockfiles or vendored harne
   assert.equal(w.concurrency?.['cancel-in-progress'], true)
   assert.equal((t.match(/claude -p --model opus --effort high --max-turns 25 /g) ?? []).length, 2, 'both CI reviews set their effort (R7)')
   assert.equal((t.match(/Review only what this diff adds or changes; read another file only to understand a changed line, and never review code the diff does not change\./g) ?? []).length, 2)
-  assert.match(t, /git diff "origin\/\$BASE\.\.\.HEAD" -- \. ':\(exclude\)\*package-lock\.json'[^\n]*':\(exclude\)\.rig\/bin'/)
+  assert.match(t, /git diff "\$range" -- \. ':\(exclude\)\*package-lock\.json'[^\n]*':\(exclude\)\.rig\/bin'/)
+  assert.match(t, /if \[ -n "\$SINCE" \]; then range="\$SINCE\.\.HEAD"; else range="origin\/\$BASE\.\.\.HEAD"; fi/, 'a full review diffs from the base')
 })
 
 test('the holdout step runs every base case with --base and notes that project setup must precede it', () => {
@@ -141,4 +142,53 @@ test('ai-review reviews every push: only a label change reuses a pass on the sam
   assert.equal(run({ ACTION: 'labeled', GH_FAIL: '1' }).skip, 'skip=false', 'an unreadable answer reviews')
   assert.equal(run({ ACTION: 'labeled', GH_COUNT: '1', PR: '' }).skip, 'skip=false', 'no PR number: review')
   assert.match(steps.find(s => s.name === 'Gate on both reviews')!.run ?? '', /SKIP" = true \]; then[^\n]*exit 0/)
+})
+
+// A push after a review reviews only the commits since the newest reviewed one, given that review's findings (the Claude apps team's
+// "later rounds review only new changes and do not reopen closed findings"); anything it cannot prove safe is a full review.
+test('ai-review on a push reviews only the commits since the last saved review, and falls back to a full review', { skip: process.platform === 'win32' }, () => {
+  const t = read('templates/rig-check.yml')
+  const w = parse(t) as Workflow
+  const job = (w.jobs as Record<string, { if?: string; steps: { id?: string; name?: string; if?: string; uses?: string; run?: string; env?: Record<string, string>; with?: Record<string, string> }[] }>)['ai-review']!
+  assert.match(job.if ?? '', /!github\.event\.pull_request\.draft/, 'a draft is not reviewed')
+  assert.match(JSON.stringify(w.on), /ready_for_review/, 'marking it ready reviews it')
+  const steps = job.steps, prev = steps.find(s => s.id === 'prev')!
+  assert.match(prev.if ?? '', /steps\.once\.outputs\.skip != 'true'/)
+  for (const n of ['Review the diff with a clean context', 'Review the diff for security']) assert.equal(steps.find(s => s.name === n)!.env?.SINCE, '${{ steps.prev.outputs.since }}', n)
+  const save = steps.find(s => s.name === 'Save this review for the next push')!
+  assert.match(save.uses ?? '', /^actions\/upload-artifact@/); assert.equal(save.with?.name, 'ai-review-${{ github.event.pull_request.head.sha }}')
+  assert.ok(steps.indexOf(save) < steps.findIndex(s => s.name === 'Gate on both reviews'), 'saved before the gate can fail the job')
+  for (const f of ['review.md', 'security.md']) assert.match(t, new RegExp(`prior="This PR was reviewed at \\$SINCE: that review is \\$RUNNER_TEMP/prev/${f}`), f)
+  assert.equal((t.match(/repeat it under ## Findings when it still stands, drop it when fixed\. Raise nothing new on a line this diff does not change/g) ?? []).length, 2)
+  assert.equal((t.match(/The same problem in several places is one finding: give its first path:line and name the other places in it\. \$prior" \| tee/g) ?? []).length, 2)
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prev-')), repo = path.join(dir, 'repo'), bin = path.join(dir, 'bin'), tmp = path.join(dir, 'tmp')
+  fs.mkdirSync(repo); fs.mkdirSync(bin); fs.mkdirSync(tmp)
+  const git = (...a: string[]): string => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: repo, encoding: 'utf8', env: { PATH: process.env.PATH, HOME: dir } }).stdout.trim()
+  const commit = (f: string): string => { fs.writeFileSync(path.join(repo, f), f); git('add', f); git('commit', '-qm', f); return git('rev-parse', 'HEAD') }
+  git('init', '-q', '-b', 'main'); commit('base'); git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+  git('checkout', '-q', '-b', 'pr'); const a = commit('a'); commit('b')
+  const zipOf = (review: string, security: string): string => {
+    const z = fs.mkdtempSync(path.join(dir, 'z-')); fs.writeFileSync(path.join(z, 'review.md'), review); fs.writeFileSync(path.join(z, 'security.md'), security)
+    spawnSync('zip', ['-q', 'a.zip', 'review.md', 'security.md'], { cwd: z }); return path.join(z, 'a.zip')
+  }
+  // the fake gh answers an artifact id only for GH_SHA, and serves GH_ZIP as its archive
+  fs.writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\necho "$@" >> "$GH_LOG"\n[ "$GH_FAIL" = 1 ] && exit 1\ncase "$2" in *"/zip") cat "$GH_ZIP" ;; *"ai-review-$GH_SHA&"*) echo 42 ;; esac\n', { mode: 0o755 })
+  const run = (env: Record<string, string>): { since: string; asked: string } => {
+    const out = path.join(dir, 'out'), log = path.join(dir, 'log'); fs.rmSync(out, { force: true }); fs.rmSync(log, { force: true })
+    spawnSync('bash', ['-e', '-c', prev.run!], { cwd: repo, env: { PATH: bin + ':' + process.env.PATH, HOME: dir, GITHUB_OUTPUT: out, GH_LOG: log, RUNNER_TEMP: tmp, REPO: 'o/r', BASE: 'main', GH_SHA: a, ...env } })
+    return { since: /since=(.*)/.exec(fs.readFileSync(out, 'utf8'))?.[1] ?? 'missing', asked: fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '' }
+  }
+  const good = zipOf('verdict: changes-needed\n## Findings\n- [severity: high] a:1: x → y\n', 'verdict: pass\n')
+  const opened = run({ ACTION: 'opened', GH_ZIP: good })
+  assert.equal(opened.since, '', 'opened is a full review'); assert.equal(opened.asked, '', 'and asks nothing')
+  assert.equal(run({ ACTION: 'ready_for_review', GH_ZIP: good }).since, '', 'ready for review is a full review')
+  assert.equal(run({ ACTION: 'synchronize', GH_ZIP: good }).since, a, 'a push reviews from the last reviewed commit, even after a failed review')
+  assert.match(fs.readFileSync(path.join(tmp, 'prev', 'review.md'), 'utf8'), /severity: high/, 'its findings are there for the reviewer')
+  assert.equal(run({ ACTION: 'synchronize', GH_ZIP: good, GH_SHA: 'nothing' }).since, '', 'no saved review: full review')
+  assert.equal(run({ ACTION: 'synchronize', GH_ZIP: good, GH_FAIL: '1' }).since, '', 'an unreadable answer: full review')
+  assert.equal(run({ ACTION: 'synchronize', GH_ZIP: zipOf('verdict: pass (rig is off: x)\n', 'verdict: pass\n') }).since, '', 'an off-switch pass reviewed nothing')
+  assert.equal(run({ ACTION: 'synchronize', GH_ZIP: zipOf('no verdict\n', 'verdict: pass\n') }).since, '', 'a review without a verdict does not count')
+  git('checkout', '-q', 'main'); commit('main2'); git('update-ref', 'refs/remotes/origin/main', 'HEAD'); git('checkout', '-q', 'pr'); git('merge', '-q', '--no-edit', 'main'); commit('c')
+  assert.equal(run({ ACTION: 'synchronize', GH_ZIP: good }).since, '', 'a merge from the base since the review: full review')
 })

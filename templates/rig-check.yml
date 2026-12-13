@@ -3,7 +3,7 @@
 # The workflow file itself is judged from the PR's copy (pull_request), so protect it with CODEOWNERS plus "Require review from Code Owners".
 # The checker and its config come from the BASE branch, so a PR cannot loosen the rules it is judged by.
 # ai-review runs on every PR from this repository (fork PRs have no secrets, so it is skipped there and a person reviews): a clean-context code review and a
-# security review (once per PR: a later push or label change reuses a passing review of the commit before it, a failed one is reviewed again), each briefed from the BASE branch, failing on a critical or high item under ## Findings (## Pre-existing never fails it). Make "ai-review"
+# security review (every new head is reviewed; a push after a review covers only the commits since the last reviewed one, given its findings so a fixed one closes and a closed one is not raised again; a rebase, a merge from the base or no saved review means a full review; a label change reuses a pass on the same head; a draft is reviewed when marked ready), each briefed from the BASE branch, failing on a critical or high item under ## Findings (## Pre-existing never fails it). Make "ai-review"
 # a required status check too. rig-check prints each PR's risk tier; with risk.enforce in the base .rig/sensors.json it requires one approval from someone
 # other than the author on every PR, except a tier-0 PR by a trusted author at autonomy rung 3 while the revert breaker holds (humanApproval.everyTier true removes that exception: every PR needs a person). risk.hardCap true makes a diff over risk.maxLines a block at ship and CI; only a live size waiver lifts it. `init --protect --create` makes the branch protection real (one approving review, code owners, admins included). Two reviewers for tier 2 or risky paths is a branch-protection or ruleset setting (with CODEOWNERS), never this workflow.
 # With risk.enforce or humanApproval.everyTier on, the approving review must also answer the PR body's three check questions (lines `Q1:`, `Q2:`, `Q3:`, 10+ characters each), and a PR labelled `rig-hold` (set and lifted only by the auditor through `sdlc.ts audit`, read by rig-check through gh; an unreadable label list blocks) is held. On the lead-override path the self-approving lead answers in a COMMENTED review of the head commit (`Q1:`..`Q3:` lines), since GitHub does not let an author approve their own PR. Each person's latest non-comment review is the one that counts.
@@ -13,7 +13,7 @@
 name: rig-check
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled, unlabeled]
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
   merge_group: # the merge queue re-runs the sensors on main with the change applied; approvals were checked on the PR
 permissions:
   contents: read
@@ -26,7 +26,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   ai-review:
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft # a draft is reviewed when it is marked ready
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -54,10 +54,39 @@ jobs:
           case "$PR" in ''|*[!0-9]*) echo "skip=false" >> "$GITHUB_OUTPUT"; exit 0 ;; esac
           ok=$(gh api "repos/$REPO/commits/$HEAD/check-runs?check_name=ai-review&per_page=100" --jq "[.check_runs[] | select(.conclusion == \"success\" and any(.pull_requests[]?; .number == $PR))] | length" 2>/dev/null || echo 0)
           if [ "${ok:-0}" -gt 0 ] 2>/dev/null; then echo "skip=true" >> "$GITHUB_OUTPUT"; echo "::notice::ai-review passed on ${HEAD:0:7} for #$PR: a label change does not review again"; else echo "skip=false" >> "$GITHUB_OUTPUT"; fi
+      - name: Find the last reviewed commit
+        id: prev
+        if: ${{ steps.once.outputs.skip != 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ACTION: ${{ github.event.action }}
+          BASE: ${{ github.base_ref }}
+        run: |
+          # A push after a review reviews only the commits since the newest reviewed one, given that review's findings, so a fixed finding
+          # closes and a closed one is not raised again. Anything else is a full review of the PR: opened, reopened, ready for review, a
+          # rebase or force-push (the reviewed commit is gone), a merge in between (its diff would carry the base's changes), no saved review.
+          since=""
+          if [ "$ACTION" = synchronize ]; then
+            for c in $(git rev-list --first-parent --max-count=20 "HEAD^" "^origin/$BASE" 2>/dev/null); do
+              [ -z "$(git rev-list --merges "$c..HEAD")" ] || break
+              id=$(gh api "repos/$REPO/actions/artifacts?name=ai-review-$c&per_page=10" --jq "[.artifacts[] | select((.expired | not) and .workflow_run.head_sha == \"$c\")][0].id // empty" 2>/dev/null) || id=""
+              [ -n "$id" ] || continue
+              rm -rf "$RUNNER_TEMP/prev"; mkdir -p "$RUNNER_TEMP/prev"
+              gh api "repos/$REPO/actions/artifacts/$id/zip" > "$RUNNER_TEMP/prev.zip" 2>/dev/null && unzip -o -q "$RUNNER_TEMP/prev.zip" -d "$RUNNER_TEMP/prev" 2>/dev/null || break
+              # both reviews gave a real verdict (an off-switch pass reviewed nothing)
+              ok=1; for f in review.md security.md; do grep -qE '^verdict: ' "$RUNNER_TEMP/prev/$f" 2>/dev/null && ! grep -q 'rig is off' "$RUNNER_TEMP/prev/$f" || ok=0; done
+              [ "$ok" = 1 ] && since="$c"
+              break
+            done
+          fi
+          echo "since=$since" >> "$GITHUB_OUTPUT"
+          if [ -n "$since" ]; then echo "::notice::reviewing only the commits since ${since:0:7}, the last reviewed commit"; fi
       - name: Review the diff with a clean context
         if: ${{ steps.once.outputs.skip != 'true' }}
         env:
           BASE: ${{ github.base_ref }}
+          SINCE: ${{ steps.prev.outputs.since }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
@@ -67,23 +96,37 @@ jobs:
           # the team's rules come from the base branch, so the PR cannot soften what it is reviewed against
           git show "origin/$BASE:REVIEW.md" > "$RUNNER_TEMP/brief.md" 2>/dev/null || echo "Review this diff for correctness bugs, broken contracts, data loss and missing tests." > "$RUNNER_TEMP/brief.md"
           # the delta only, without lockfiles and the vendored harness: they cost tokens and a reviewer cannot judge them line by line
-          git diff "origin/$BASE...HEAD" -- . ':(exclude)*package-lock.json' ':(exclude)*yarn.lock' ':(exclude)*pnpm-lock.yaml' ':(exclude)*Cargo.lock' ':(exclude)*poetry.lock' ':(exclude)*go.sum' ':(exclude).rig/bin' > "$RUNNER_TEMP/change.diff"
+          if [ -n "$SINCE" ]; then range="$SINCE..HEAD"; else range="origin/$BASE...HEAD"; fi
+          git diff "$range" -- . ':(exclude)*package-lock.json' ':(exclude)*yarn.lock' ':(exclude)*pnpm-lock.yaml' ':(exclude)*Cargo.lock' ':(exclude)*poetry.lock' ':(exclude)*go.sum' ':(exclude).rig/bin' > "$RUNNER_TEMP/change.diff"
+          prior=""; if [ -n "$SINCE" ]; then prior="This PR was reviewed at $SINCE: that review is $RUNNER_TEMP/prev/review.md, and the diff holds only the commits pushed since. For each item under ## Findings there, check the current code: repeat it under ## Findings when it still stands, drop it when fixed. Raise nothing new on a line this diff does not change: the earlier review closed it."; fi
           claude -p --model opus --effort high --max-turns 25 --allowedTools "Read,Grep,Glob" "$(cat "$RUNNER_TEMP/brief.md")
 
-          Security is reviewed separately: skip it. The change to review is the diff in $RUNNER_TEMP/change.diff. Review only what this diff adds or changes; read another file only to understand a changed line, and never review code the diff does not change. Answer in exactly this shape: a line 'verdict: pass | changes-needed', then '## Findings' with '- [severity: critical|high|medium] path:line: problem → fix' lines, then '## Pre-existing' with '- path:line: problem → fix' lines. Report a finding only with the file, line and the input where it goes wrong; a line the diff did not add or change goes under ## Pre-existing. Pre-existing items never change the verdict: it is changes-needed only when ## Findings has an item." | tee "$RUNNER_TEMP/review.md"
+          Security is reviewed separately: skip it. The change to review is the diff in $RUNNER_TEMP/change.diff. Review only what this diff adds or changes; read another file only to understand a changed line, and never review code the diff does not change. Answer in exactly this shape: a line 'verdict: pass | changes-needed', then '## Findings' with '- [severity: critical|high|medium] path:line: problem → fix' lines, then '## Pre-existing' with '- path:line: problem → fix' lines. Report a finding only with the file, line and the input where it goes wrong; a line the diff did not add or change goes under ## Pre-existing. Pre-existing items never change the verdict: it is changes-needed only when ## Findings has an item. The same problem in several places is one finding: give its first path:line and name the other places in it. $prior" | tee "$RUNNER_TEMP/review.md"
       - name: Review the diff for security
         if: ${{ steps.once.outputs.skip != 'true' }}
         env:
           BASE: ${{ github.base_ref }}
+          SINCE: ${{ steps.prev.outputs.since }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           set -o pipefail
           if [ "$(git cat-file -t "origin/$BASE:.rig/off.json" 2>/dev/null)" = blob ] || { [ "$(git cat-file -t HEAD:.rig/off.json 2>/dev/null)" = blob ] && [ "$(git diff --name-only "origin/$BASE...HEAD")" = ".rig/off.json" ]; }; then echo "verdict: pass (rig is off: .rig/off.json is on $BASE, or this PR adds only it and a code owner approves)" | tee "$RUNNER_TEMP/security.md"; exit 0; fi
           git show "origin/$BASE:.rig/security-brief.md" > "$RUNNER_TEMP/security-brief.md" 2>/dev/null || echo "Review this diff for security only: injection, authn/authz, secrets, unsafe input, crypto, path traversal, and every action in .rig/product/architecture.md ## Access the change touches against its row: each allowed role enforced, every other role refused, on each interface. Edit nothing." > "$RUNNER_TEMP/security-brief.md"
+          prior=""; if [ -n "$SINCE" ]; then prior="This PR was reviewed at $SINCE: that review is $RUNNER_TEMP/prev/security.md, and the diff holds only the commits pushed since. For each item under ## Findings there, check the current code: repeat it under ## Findings when it still stands, drop it when fixed. Raise nothing new on a line this diff does not change: the earlier review closed it."; fi
           claude -p --model opus --effort high --max-turns 25 --allowedTools "Read,Grep,Glob" "$(cat "$RUNNER_TEMP/security-brief.md")
 
-          The change to review is the diff in $RUNNER_TEMP/change.diff. Review only what this diff adds or changes; read another file only to understand a changed line, and never review code the diff does not change. Answer in exactly this shape: a line 'verdict: pass | changes-needed', then '## Findings' with '- [severity: critical|high|medium] path:line: problem → fix' lines, then '## Pre-existing' with '- path:line: problem → fix' lines. Report a finding only with the file, line and the input where it goes wrong; a line the diff did not add or change goes under ## Pre-existing. Pre-existing items never change the verdict: it is changes-needed only when ## Findings has an item." | tee "$RUNNER_TEMP/security.md"
+          The change to review is the diff in $RUNNER_TEMP/change.diff. Review only what this diff adds or changes; read another file only to understand a changed line, and never review code the diff does not change. Answer in exactly this shape: a line 'verdict: pass | changes-needed', then '## Findings' with '- [severity: critical|high|medium] path:line: problem → fix' lines, then '## Pre-existing' with '- path:line: problem → fix' lines. Report a finding only with the file, line and the input where it goes wrong; a line the diff did not add or change goes under ## Pre-existing. Pre-existing items never change the verdict: it is changes-needed only when ## Findings has an item. The same problem in several places is one finding: give its first path:line and name the other places in it. $prior" | tee "$RUNNER_TEMP/security.md"
+      - name: Save this review for the next push
+        if: ${{ !cancelled() && steps.once.outputs.skip != 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-review-${{ github.event.pull_request.head.sha }}
+          path: |
+            ${{ runner.temp }}/review.md
+            ${{ runner.temp }}/security.md
+          if-no-files-found: ignore
+          retention-days: 30
       - name: Gate on both reviews
         if: ${{ !cancelled() }}
         env:
