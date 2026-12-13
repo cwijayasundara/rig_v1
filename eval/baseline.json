@@ -1,6 +1,6 @@
 {
-  "links": {
-    "haiku-bare": { "minRuns": 3, "minAcceptedRate": "2/3", "maxUsdPerAccepted": 0.1 },
-    "haiku-rig": { "minRuns": 3, "minAcceptedRate": "2/3", "maxUsdPerAccepted": 1.5 }
+  "hard": {
+    "sonnet-bare": { "minRuns": 3, "minAcceptedRate": "2/3", "maxUsdPerAccepted": 1.0 },
+    "sonnet-rig-on": { "minRuns": 3, "minAcceptedRate": "2/3", "maxUsdPerAccepted": 1.5 }
   }
 }

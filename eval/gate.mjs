@@ -1,5 +1,5 @@
 // The regression gate (harness readiness 3.2): compare an eval run's results with a committed baseline and fail when an arm got worse.
-// node eval/gate.mjs <results.jsonl...> [--baseline eval/baseline.json] [--variant links]
+// node eval/gate.mjs <results.jsonl...> [--baseline eval/baseline.json] [--variant hard]
 // baseline.json: { "<variant>": { "<arm>": { "minRuns": 3, "minAcceptedRate": "2/3", "maxUsdPerAccepted": 1.0 } } }. An arm with no baseline is
 // listed as not enforced, never silently passed: a gate that checks nothing must say so (the same rule as an inert sensor).
 // minAcceptedRate is a fraction ("2/3") or a number; a fraction compares exactly, so 2 of 3 meets "2/3" (0.67 would reject it).

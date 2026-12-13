@@ -41,6 +41,6 @@ test('the secret reaches only the two capped paid steps, and the gate runs on th
   assert.match(run, /--results "\$RUNNER_TEMP\/paired\.jsonl"/)
   assert.ok(live.findIndex(s => /eval\/gate\.mjs/.test(s.run ?? '')) > live.findIndex(s => /eval\/run\.mjs/.test(s.run ?? '')), 'the gate follows the eval')
   const gateStep = live.find(s => /eval\/gate\.mjs/.test(s.run ?? '')) as { run?: string; shell?: string }
-  assert.match(gateStep.run ?? '', /paired\.jsonl" --variant links/)
+  assert.match(gateStep.run ?? '', /paired\.jsonl" --variant hard/)
   assert.equal(gateStep.shell, 'bash', 'a pipe to tee needs pipefail, or the gate can never fail the job')
 })

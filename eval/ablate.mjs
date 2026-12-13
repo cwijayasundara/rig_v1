@@ -1,6 +1,6 @@
 // Ablate one rig component (harness readiness 3.3): the same paired runs as the main eval, rig against rig with that one component removed, and a
 // verdict from the committed history in eval/ablation.json: keep, candidate, or cut-eligible after two passes with no lift at 3 or more runs per arm.
-// node eval/ablate.mjs --list | --check | --component <kind:name> [--runs 3] [--model claude-haiku-5-5] [--variant links] [--cap-run 4] [--cap-total 15] [--dry]
+// node eval/ablate.mjs --list | --check | --component <kind:name> [--runs 3] [--model claude-haiku-5-5] [--variant hard|brownfield|ui] [--cap-run 4] [--cap-total 15] [--dry]
 // Run it at each model release, one component at a time. A live run costs money and a person starts it; --dry replays fixtures at $0 and records nothing.
 import fs from 'node:fs'
 import os from 'node:os'
