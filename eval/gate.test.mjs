@@ -55,16 +55,17 @@ test('rows of another variant are ignored, and a row read twice counts once', ()
   assert.match(r.lines[0], /sonnet-rig: 2\/3 accepted/)
 })
 
-// The nightly runs `--variant links --arms haiku-bare,haiku-rig` against the committed baseline: if either arm loses its entry the gate
+// The nightly runs `--variant hard --arms sonnet-bare,sonnet-rig-on` against the committed baseline: if either arm loses its entry the gate
 // goes back to "not enforced" and says nothing is wrong.
-test('the committed baseline enforces both arms the nightly eval runs, and the recorded links run passes it', async () => {
+test('the committed baseline enforces both arms the nightly eval runs, and the recorded hard runs pass it', async () => {
   const fs = await import('node:fs')
   const baseline = JSON.parse(fs.readFileSync(new URL('./baseline.json', import.meta.url), 'utf8'))
   const nightly = fs.readFileSync(new URL('../.github/workflows/eval.yml', import.meta.url), 'utf8')
   const arms = /--arms (\S+)/.exec(nightly)?.[1]?.split(',') ?? []
-  assert.deepEqual(arms.sort(), ['haiku-bare', 'haiku-rig'])
-  for (const a of arms) assert.ok(baseline.links?.[a]?.minRuns >= 3 && fraction(baseline.links[a].minAcceptedRate)[0] > 0, `${a} has no enforced baseline`)
-  const recorded = fs.readFileSync(new URL('./results/2026-10-21-links2.jsonl', import.meta.url), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l))
-  const r = gate(recorded, baseline, 'links')
+  assert.deepEqual(arms.sort(), ['sonnet-bare', 'sonnet-rig-on'])
+  for (const a of arms) assert.ok(baseline.hard?.[a]?.minRuns >= 3 && fraction(baseline.hard[a].minAcceptedRate)[0] > 0, `${a} has no enforced baseline`)
+  const read = f => fs.readFileSync(new URL(`./results/${f}`, import.meta.url), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l))
+  const recorded = ['2026-12-09-unhobble-hard.jsonl', '2026-12-09-unhobble-hard-r23.jsonl'].flatMap(read).filter(r => arms.includes(r.arm))
+  const r = gate(recorded, baseline, 'hard')
   assert.deepEqual([r.unenforced, r.failures], [[], []])
 })

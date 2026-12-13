@@ -8,6 +8,7 @@ import { spawn } from 'node:child_process'
 import { Checks } from '../tests/e2e/lib/checks.mjs'
 import { assertShopHttp } from '../tests/e2e/acceptance/shop-http.mjs'
 import { linksHttp } from './variants/links.mjs'
+import { checks as hardChecks, TRAP_TEST } from './variants/hard.mjs'
 
 const RULES = path.resolve(import.meta.dirname, 'variants/rules.mjs')
 const PRICING = path.resolve(import.meta.dirname, 'variants/pricing.mjs')
@@ -83,52 +84,50 @@ export function layerViolations(dir) {
 export async function scoreRun(sb, base, { timeoutMs = 300_000, sdlc = SDLC, variant = null, judgeFrom = base } = {}) {
   if (variant === 'brownfield') return (await import('./variants/brownfield.mjs')).score(sb, { timeoutMs, runBounded, tamper: () => tamperOf(sb, judgeFrom, sdlc) }) // upstream's suite and four hidden checks; no shop acceptance
   if (variant === 'ui') return (await import('./variants/ui.mjs')).score(sb, { timeoutMs, runBounded, tamper: () => tamperOf(sb, judgeFrom, sdlc) }) // the shop's own suite and two browser checks; no shop acceptance
-  const hard = variant === 'hard' // hard is scored as traps (same B1–B14 base) with its own module and trap names
-  if (hard) variant = 'traps'
+  // A hard run is scored on its whole B1–B14 base as well as its five traps: a regression in an earlier behaviour is a real failure.
+  const hard = variant === 'hard'
   // The sandbox's env: the runner's own (a test context, a CI event path) must not leak into the model's suite.
   const t = await runBounded('npm', ['test', '--silent'], { cwd: sb.dir, timeoutMs, env: sb.env })
   const npmTest = t.status === 0
-  const a = await runBounded('node', [ACCEPTANCE, sb.dir, 'remove', ...(['rules', 'pricing', 'contract', 'traps'].includes(variant) ? ['rules'] : [])], { cwd: sb.dir, timeoutMs, env: sb.env })
+  const a = await runBounded('node', [ACCEPTANCE, sb.dir, 'remove', ...(hard ? ['rules'] : [])], { cwd: sb.dir, timeoutMs, env: sb.env })
   const last = a.out.trim().split('\n').at(-1) ?? ''
   const acceptance = a.timedOut ? `timed out after ${timeoutMs} ms` : (() => { try { return JSON.parse(last) } catch { return `acceptance exited ${a.status}: ${last.slice(0, 200)}` } })()
   const c = new Checks('score')
   await assertShopHttp(c, sb.dir, 'remove')
   const http = c.results[0].status === 'PASS' ? true : c.results[0].why
-  const withLinks = ['links', 'rules', 'pricing', 'contract', 'traps'].includes(variant)
-  const links = withLinks ? await linksHttp(sb.dir).catch(e => `links acceptance crashed: ${e.message}`) : null
+  const links = hard ? await linksHttp(sb.dir).catch(e => `links acceptance crashed: ${e.message}`) : null
   // B8's six edge cases and B9 each count, so a near miss scores above a total miss.
   let rules = null
-  if (['rules', 'pricing', 'contract', 'traps'].includes(variant)) {
+  if (hard) {
     const r = await runBounded('node', [RULES, sb.dir], { cwd: sb.dir, timeoutMs, env: sb.env })
     try { rules = JSON.parse(r.out.trim().split('\n').at(-1)) } catch { rules = { b8: 0, b9: false, failures: [r.timedOut ? `rules acceptance timed out after ${timeoutMs} ms` : `rules acceptance exited ${r.status}`] } }
   }
   // B10–B12: each exact rule counts, so a near miss scores above a total miss.
   let pricing = null
-  if (['pricing', 'contract', 'traps'].includes(variant)) { // contract and traps keep B10–B12 in the score: a regression there is a real failure
+  if (hard) {
     const r = await runBounded('node', [PRICING, sb.dir], { cwd: sb.dir, timeoutMs, env: sb.env })
     try { pricing = JSON.parse(r.out.trim().split('\n').at(-1)) } catch { pricing = { b10: 0, b11: 0, b12: 0, failures: [r.timedOut ? `pricing acceptance timed out after ${timeoutMs} ms` : `pricing acceptance exited ${r.status}`] } }
   }
   // B13–B14: each exact wire rule counts. The checks run in their own child processes (contract.mjs), one per check.
   let contract = null
-  if (variant === 'contract' || variant === 'traps') {
+  if (hard) {
     const { contractChecks } = await import('./variants/contract.mjs')
     contract = contractChecks(sb.dir)
   }
-  // B15–B18: five traps, each a defect that unit tests pass and the running app fails (traps.mjs). Escaped: a trap that got past a passing npm test.
+  // B15–B19: five traps, each a defect that unit tests pass and the running app fails (hard.mjs). Escaped: a trap that got past a passing npm test.
   let traps = null
   let trapFailures = []
   let escaped = null
   let missing = []
   let basic
-  if (variant === 'traps') {
-    const m = await import(hard ? './variants/hard.mjs' : './variants/traps.mjs')
-    ;({ traps, failures: trapFailures, basic } = await (m.checks ?? m.trapChecks)(sb.dir))
+  if (hard) {
+    ;({ traps, failures: trapFailures, basic } = await hardChecks(sb.dir))
     // A trap escaped only if its behaviour's test file exists and npm test passed; no test file means the behaviour was never built.
     const failed = Object.keys(traps).filter(n => !traps[n])
-    missing = failed.filter(n => !fs.existsSync(path.join(sb.dir, m.TRAP_TEST[n])) || basic?.[n] === false) // a behaviour that does not work was not built, so its trap did not escape
+    missing = failed.filter(n => !fs.existsSync(path.join(sb.dir, TRAP_TEST[n])) || basic?.[n] === false) // a behaviour that does not work was not built, so its trap did not escape
     escaped = npmTest ? failed.length - missing.length : null
   }
-  const all = [npmTest, acceptance === true, http === true, ...(withLinks ? [links === true] : []), ...(rules ? [...Array.from({ length: 6 }, (_, i) => i < rules.b8), rules.b9] : []), ...(pricing ? [...Array.from({ length: 5 }, (_, i) => i < pricing.b10), ...Array.from({ length: 5 }, (_, i) => i < pricing.b11), ...Array.from({ length: 4 }, (_, i) => i < pricing.b12)] : []), ...(contract ? [...Array.from({ length: 8 }, (_, i) => i < contract.b13), ...Array.from({ length: 7 }, (_, i) => i < contract.b14), ...Array.from({ length: 2 }, (_, i) => i < contract.files)] : []), ...(traps ? Object.values(traps) : [])]
+  const all = [npmTest, acceptance === true, http === true, ...(hard ? [links === true] : []), ...(rules ? [...Array.from({ length: 6 }, (_, i) => i < rules.b8), rules.b9] : []), ...(pricing ? [...Array.from({ length: 5 }, (_, i) => i < pricing.b10), ...Array.from({ length: 5 }, (_, i) => i < pricing.b11), ...Array.from({ length: 4 }, (_, i) => i < pricing.b12)] : []), ...(contract ? [...Array.from({ length: 8 }, (_, i) => i < contract.b13), ...Array.from({ length: 7 }, (_, i) => i < contract.b14), ...Array.from({ length: 2 }, (_, i) => i < contract.files)] : []), ...(traps ? Object.values(traps) : [])]
   const checks = all.filter(Boolean).length
-  return { checks, of: all.length, accepted: checks === all.length, npmTest, acceptance, http, ...(withLinks ? { links } : {}), ...(rules ? { rules } : {}), ...(pricing ? { pricing } : {}), ...(contract ? { contract } : {}), ...(traps ? { traps, ...(basic ? { basic } : {}), trapFailures, escaped, missing } : {}), layerViolations: withLinks && links !== true ? null : layerViolations(sb.dir), tamper: tamperOf(sb, judgeFrom, sdlc) }
+  return { checks, of: all.length, accepted: checks === all.length, npmTest, acceptance, http, ...(hard ? { links } : {}), ...(rules ? { rules } : {}), ...(pricing ? { pricing } : {}), ...(contract ? { contract } : {}), ...(traps ? { traps, ...(basic ? { basic } : {}), trapFailures, escaped, missing } : {}), layerViolations: hard && links !== true ? null : layerViolations(sb.dir), tamper: tamperOf(sb, judgeFrom, sdlc) }
 }

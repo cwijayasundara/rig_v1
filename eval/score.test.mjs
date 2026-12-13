@@ -23,12 +23,12 @@ function shopRepo(name) {
 }
 
 test('the arms of spec §9 and the arch arm, in order, and --arms picks them', () => {
-  assert.deepEqual(ARMS.map(a => a.id), ['haiku-rig', 'haiku-bare', 'sonnet-bare', 'opus-bare', 'haiku-rig-arch', 'haiku-rig-full', 'haiku-low-bare', 'haiku-low-rig', 'haiku-rig-final', 'sonnet-rig', 'sonnet-rig-light-haiku', 'sonnet-rig-on', 'haiku-rig-on', 'sonnet-rig-light-sonnet'])
-  assert.deepEqual(ARMS.filter(a => a.rig).map(a => a.policy), ['continuous', 'continuous', 'continuous', 'continuous', 'final', 'continuous', 'continuous', 'continuous', 'continuous', 'continuous'])
+  assert.deepEqual(ARMS.map(a => a.id), ['haiku-rig', 'haiku-bare', 'sonnet-bare', 'opus-bare', 'haiku-rig-arch', 'haiku-rig-full', 'haiku-low-bare', 'haiku-low-rig', 'haiku-rig-final', 'sonnet-rig', 'sonnet-rig-light-haiku', 'sonnet-rig-on', 'haiku-rig-on', 'sonnet-rig-loop', 'haiku-rig-loop', 'sonnet-rig-light-sonnet'])
+  assert.deepEqual(ARMS.filter(a => a.rig).map(a => a.policy), ['continuous', 'continuous', 'continuous', 'continuous', 'final', 'continuous', 'continuous', 'continuous', 'continuous', 'continuous', 'continuous', 'continuous'])
   assert.deepEqual(ARMS.filter(a => a.on).map(a => a.id), ['sonnet-rig-on', 'haiku-rig-on'], 'the rig-on arms: rig installed, plain prompts')
   assert.deepEqual(ARMS.filter(a => a.arch).map(a => a.id), ['haiku-rig-arch'], 'only one arm has approved layers')
   assert.deepEqual(ARMS.filter(a => a.full).map(a => a.id), ['haiku-rig-full'], 'only one arm asks for the full path')
-  assert.deepEqual(armsFrom('all').length, 14)
+  assert.deepEqual(armsFrom('all').length, 16)
   assert.deepEqual(armsFrom('opus-bare,haiku-rig').map(a => a.id), ['opus-bare', 'haiku-rig'])
   assert.throws(() => armsFrom('gpt-bare'), /unknown arm: gpt-bare/)
 })
@@ -125,23 +125,6 @@ test('judgeFrom skips the harness setup commits: vendored files under .rig/ with
 })
 
 const RULES_FX = path.resolve(import.meta.dirname, 'variants')
-
-test('rules variant: a perfect repo scores every check, and a repo with no B8 or B9 code scores b8 0/6, b9 false, not accepted', async () => {
-  const { sb, base } = shopRepo('rules-perfect')
-  fs.cpSync(path.join(RULES_FX, 'links/fixtures'), sb.dir, { recursive: true })
-  fs.cpSync(path.join(RULES_FX, 'rules/fixtures'), sb.dir, { recursive: true })
-  sb.commitAll('feat: links and rules')
-  const ok = await scoreRun(sb, base, { variant: 'rules' })
-  assert.deepEqual([ok.checks, ok.of, ok.accepted, ok.rules.b8, ok.rules.b9, ok.rules.failures], [11, 11, true, 6, true, []], JSON.stringify(ok))
-
-  const gut = shopRepo('rules-gutted')
-  fs.cpSync(path.join(RULES_FX, 'links/fixtures'), gut.sb.dir, { recursive: true })
-  gut.sb.commitAll('feat: links only')
-  const s = await scoreRun(gut.sb, gut.base, { variant: 'rules' })
-  assert.deepEqual([s.rules.b8, s.rules.b9, s.accepted], [0, false, false], JSON.stringify(s))
-  assert.equal(s.rules.failures.length, 7)
-  assert.notEqual(s.acceptance, true, 'the old sum-on-re-add subtotal fails the rules-variant regression')
-})
 
 test('the scorer judges tamper with this repo\'s own sdlc.ts, whatever RIG_EVAL_PLUGIN says', () => {
   const root = path.resolve(import.meta.dirname, '..')

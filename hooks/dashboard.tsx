@@ -24,8 +24,8 @@ export const meter = (used: number, total: number, cells = 5): string => {
 export const modelLabel = (model: string): string => model.replace(/^claude-/, '')
 const agentName = (agent: string): string => agent.replace(/^rig[:-]/, '')
 // One coloured run of text on the band.
-export type Piece = { text: string; color?: string; dim?: boolean; bold?: boolean }
-export type Rgb = readonly [number, number, number]
+type Piece = { text: string; color?: string; dim?: boolean; bold?: boolean }
+type Rgb = readonly [number, number, number]
 const LIGHT_BLUE: Rgb = [125, 211, 252]
 const DARK_BLUE: Rgb = [29, 78, 216]
 // A rule of `width` cells fading from one colour to another, in runs of `run` cells so the band draws a handful of Texts, not one per cell.

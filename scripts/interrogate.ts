@@ -17,7 +17,7 @@ const rowsPath = (slug: string): string => path.join(CHANGES, slug, 'interrogate
 export const resultPath = (slug: string): string => path.join(CHANGES, slug, 'evidence', 'interrogate.json')
 
 // What a finding may cite: the change's B-numbered behaviours and, when it has an intent map, its C-numbered clauses.
-export function citable(slug: string): string[] {
+function citable(slug: string): string[] {
   const text = (f: string): string => { try { return fs.readFileSync(path.join(CHANGES, slug, f), 'utf8') } catch { return '' } }
   return [...behaviourIds(text('spec.md'), 'Behaviours'), ...new Set(text('intent-map.md').match(/^### C\d+\b/gm)?.map(h => h.slice(4)) ?? [])]
 }

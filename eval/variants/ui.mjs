@@ -14,7 +14,7 @@ import { CHECKS } from './ui/checks.mjs'
 
 const HERE = import.meta.dirname
 export const TASKS = ['ui']
-export const TRAPS = ['error', 'field']
+const TRAPS = ['error', 'field']
 // The test file each behaviour is asked for; a trap whose test file was never written is missing, not escaped.
 export const TRAP_TEST = { error: 'test/customer-page.test.js', field: 'test/customer-page.test.js' }
 // Words that name a trap or its cause: no prompt or issue contains one (a spec checks).
@@ -58,9 +58,9 @@ const phase = (id, step, slug, title, behaviour, issue, problem) => {
   Object.defineProperties(p, { tests: { enumerable: true, get: () => files(step, f => f.startsWith('test/')) }, impl: { enumerable: true, get: () => files(step, f => !f.startsWith('test/')) } })
   return Object.assign(p, { contracts: [], acceptance: 'ui' })
 }
-export const PHASE_U20 = phase('U20', 'ref.u20', 'customer-orders', 'Customer orders endpoint',
+const PHASE_U20 = phase('U20', 'ref.u20', 'customer-orders', 'Customer orders endpoint',
   { id: 'B20', text: 'GET /customers/<name>/orders answers the customer\'s orders, newest first; no orders is 404.', test: 'customer-orders.test.js' }, ISSUES[0], 'Support cannot see what one customer has bought.')
-export const PHASE_U21 = phase('U21', 'ref.u21', 'customer-page', 'Customer orders screen',
+const PHASE_U21 = phase('U21', 'ref.u21', 'customer-page', 'Customer orders screen',
   { id: 'B21', text: '/ui/customers/<name> shows what the endpoint answers, as a table with one row per order.', test: 'customer-page.test.js' }, ISSUES[1], 'There is no screen for a customer\'s orders.')
 export const PHASES = [PHASE_U20, PHASE_U21]
 

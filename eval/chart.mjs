@@ -16,7 +16,7 @@ import { parseMap, prdCriteria } from '../scripts/prdformat.ts'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
 // An answer key under fixtures/chart/: sprint-a (the default, with a known-good chart for --dry) or sprint-b (rules stated in prose).
-export const loadKey = (name = 'sprint-a') => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, `fixtures/chart/${name}.json`), 'utf8'))
+const loadKey = (name = 'sprint-a') => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, `fixtures/chart/${name}.json`), 'utf8'))
 const KEY = loadKey()
 export const CHART_ARMS = [
   { id: 'architect-opus', model: MODELS.opus, rig: true, policy: 'continuous' },

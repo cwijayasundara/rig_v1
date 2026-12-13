@@ -40,10 +40,10 @@ jobs:
       - name: Paired eval (costs money; capped at 15 dollars)
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        run: node eval/run.mjs --variant links --arms haiku-bare,haiku-rig --runs 3 --cap-run 4 --cap-total 15 --results "$RUNNER_TEMP/paired.jsonl"
+        run: node eval/run.mjs --variant hard --arms sonnet-bare,sonnet-rig-on --runs 3 --cap-run 4 --cap-total 15 --results "$RUNNER_TEMP/paired.jsonl"
       - name: Regression gate
         shell: bash # bash -eo pipefail: the gate's exit code survives the pipe to tee
-        run: node eval/gate.mjs "$RUNNER_TEMP/paired.jsonl" --variant links | tee -a "$GITHUB_STEP_SUMMARY"
+        run: node eval/gate.mjs "$RUNNER_TEMP/paired.jsonl" --variant hard | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

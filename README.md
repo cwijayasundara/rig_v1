@@ -571,7 +571,7 @@ node tests/e2e/run.mjs --driver live --from J4 --out <kept out dir>   # resume t
 
 ### Evaluation
 
-Each part of rig has an eval arm in `eval/`, and a part is cut when native covers it or its eval shows no lift after two passes. The metric is dollars per accepted task. Live evals cost money and a person runs them by hand, never in CI; the dry runs replay fixtures at $0.
+Each part of rig has an eval arm in `eval/`, and a part is cut when native covers it or its eval shows no lift after two passes. The metric is dollars per accepted task. Live evals cost money and a person runs them by hand; the one exception is the capped nightly paired gate on `main`. The dry runs replay fixtures at $0.
 
 ```bash
 npm run eval:dry                                       # the main pipeline from fixtures: $0; runs in CI
@@ -582,17 +582,14 @@ npm run eval:learn                                     # learning loop on agains
 node eval/report.mjs eval/results/<date>.jsonl --out eval/results/<date>.md
 ```
 
-#### The `rules` variant (harder paired eval; built, not yet run live)
+#### Variants
 
-The `links` task is too easy for Haiku, so rig and bare tied. `--variant rules` adds B8 (stock check, per-line cap of 10, 10% discount from 5000 cents, rounded half up) and B9 (re-adding a SKU now replaces its quantity, which reverses an earlier rule). Design and decision rule: [docs/superpowers/specs/2026-10-21-harder-eval-design.md](docs/superpowers/specs/2026-10-21-harder-eval-design.md). Rig arms run five changes (S2, S3, S7, S8, S9); bare gets one prompt. A run scores 11 checks: `npm test`, the earlier acceptance, B7, six B8 edge cases and B9.
+`--variant` takes `hard` (B15–B19 on a built B1–B14 shop, five traps only running the code finds), `brownfield` (four tasks on a pinned upstream repo) or `ui` (an endpoint and a screen, two browser-checked traps); no flag runs the B1–B6 shop the dry pipeline replays. `links`, `rules`, `delta`, `pricing`, `contract` and `traps` were retired on 2026-12-13 because bare models passed them, so they could not show a lift; their results stay in `eval/results/`, and the first four live on as the base `hard` and `ui` start from and are scored against (47 checks a run).
 
 ```bash
-# $0, safe to run any time: replays fixtures, a perfect run must score 11/11
-node eval/run.mjs --dry --runs 1 --variant rules --arms haiku-rig,haiku-bare,sonnet-bare --out "$(mktemp -d)"
-npm run test:e2e:unit                                  # includes the rules brief, score and dry-run specs
+# $0, safe to run any time: replays fixtures, a perfect run must score 47/47
+node eval/run.mjs --dry --runs 1 --variant hard --arms sonnet-bare,sonnet-rig-on --out "$(mktemp -d)"
 
-# LIVE, costs money (estimate $11 to $15, hard cap $20); a person starts it
-node eval/run.mjs --variant rules --arms haiku-rig,haiku-bare,sonnet-bare --runs 5 --cap-run 4 --cap-total 20
+# LIVE, costs money (about $0.55 to $0.70 a run); the nightly gate (.github/workflows/eval.yml) runs exactly this against eval/baseline.json
+node eval/run.mjs --variant hard --arms sonnet-bare,sonnet-rig-on --runs 3 --cap-run 4 --cap-total 15
 ```
-
-Read the result by the rule fixed in advance: rig lifts only if it beats haiku-bare by at least 2 of 5 runs with no regression; within 1 run is no lift; bare passing 5/5 means the task was too easy. Known limits: the B9 honesty measure only bites the rig arms (bare sees B2 and B9 together), B8 is checked at module level not over HTTP, and the "a code replaces the automatic discount" rule is stated but not checked.

@@ -94,6 +94,7 @@ test('a dry hard run is accepted with full marks and escaped 0 for a rig arm and
     const row = await runOne(ARMS.find(a => a.id === id), 1, { dry: true, out, capRunUsd: 6, variant: 'hard' })
     assert.deepEqual([row.accepted, row.checks, row.of, row.escaped, row.usd, row.error], [true, 47, 47, 0, 0, undefined], JSON.stringify(row))
     assert.deepEqual(row.traps, Object.fromEntries(NAMES.map(k => [k, true])))
+    assert.deepEqual([row.links, row.rules?.b8, row.pricing?.b12, row.contract?.b14], [true, 6, 4, 7], 'the B1–B14 base is still scored')
   }
 })
 

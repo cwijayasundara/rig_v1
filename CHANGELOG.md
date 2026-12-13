@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Eval:** the saturated variants are retired: `traps` is deleted, and `links`, `rules`, `delta`, `pricing` and `contract` survive only as the B1–B14 base of `hard` and `ui`; `--variant` takes `hard`, `brownfield` or `ui`. The nightly paired gate runs `sonnet-bare` against `sonnet-rig-on` on `hard`.
 - **Docs:** `docs/QUICKSTART.md`, a teammate's first hour on a team repo (install at project scope, init, CI, first change), linked from the README.
 - **E2E:** `node tests/e2e/python-journey.mjs --reference DIR` writes the finished journey as a clean reference repo with its history, local paths replaced and a `REFERENCE.md`.
 - **Eval:** the `ui` variant's `error` check tests what the task asks (the endpoint's error text shows, no order rows), not a `role="alert"` element; the task now says what the page shows for a 404 customer. W5 result: 0 escapes, so W8 is next.
