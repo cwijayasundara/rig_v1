@@ -5,7 +5,7 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { ROOT, SDLC, exists, read, out, fail, git, optString, type Args } from './core.ts'
 
-export type DreamSignal = { source: string; lines: string[] }
+type DreamSignal = { source: string; lines: string[] }
 
 export function collectSignals(root: string, days = 7): DreamSignal[] {
   const cutoff = Date.now() - days * 86_400_000

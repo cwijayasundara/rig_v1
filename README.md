@@ -584,7 +584,7 @@ node eval/report.mjs eval/results/<date>.jsonl --out eval/results/<date>.md
 
 #### The `rules` variant (harder paired eval; built, not yet run live)
 
-The `links` task is too easy for Haiku, so rig and bare tied. `--variant rules` adds B8 (stock check, per-line cap of 10, 10% discount from 5000 cents, rounded half up) and B9 (re-adding a SKU now replaces its quantity, which reverses an earlier rule). Design and decision rule: [docs/superpowers/specs/2026-10-21-harder-eval-design.md](docs/superpowers/specs/2026-10-21-harder-eval-design.md). Rig arms run five changes (S2, S3, S7, S8, S9); bare gets one prompt. A run scores 11 checks: `npm test`, the earlier acceptance, B7, six B8 edge cases and B9.
+The `links` task is too easy for Haiku, so rig and bare tied. `--variant rules` adds B8 (stock check, per-line cap of 10, 10% discount from 5000 cents, rounded half up) and B9 (re-adding a SKU now replaces its quantity, which reverses an earlier rule). Design and decision rule: [docs/HISTORY.md](docs/HISTORY.md) (`superpowers/specs/2026-10-21-harder-eval-design.md`, archived). Rig arms run five changes (S2, S3, S7, S8, S9); bare gets one prompt. A run scores 11 checks: `npm test`, the earlier acceptance, B7, six B8 edge cases and B9.
 
 ```bash
 # $0, safe to run any time: replays fixtures, a perfect run must score 11/11

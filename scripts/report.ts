@@ -34,7 +34,7 @@ type Report = {
 type Stat = { median: number; p95: number }
 // Flagged: tier 1 or 2 (a person must read it). Bad: reverted or fixed forward. A merge younger than settleDays is left out: it has had no time to go bad.
 // Unknown tiers are left out. flaggedClean / flagged is the false-positive rate (the Claude apps team's multi-factor tree failed on it); badMissed is tier 0 gone bad.
-export type TierFit = { settleDays: number; settled: number; flagged: number; flaggedBad: number; flaggedClean: number; bad: number; badMissed: number }
+type TierFit = { settleDays: number; settled: number; flagged: number; flaggedBad: number; flaggedClean: number; bad: number; badMissed: number }
 
 export function tierFit(merges: { date: string; tier: 0 | 1 | 2 | null; reverted: boolean; fixedBy: string[] }[], settleDays: number, now = Date.now()): TierFit {
   const settled = merges.filter(m => m.tier !== null && Date.parse(m.date) <= now - settleDays * 86_400_000)
@@ -209,8 +209,8 @@ export function cmdReport(args: Args): void {
 // `sdlc problem "<what is broken>"` (R11 of the 2026-12-09 unhobbling design): an unattended run's way to say the environment is
 // broken (a missing tool, a failing credential, a check that cannot start) instead of looping on it or working around it. It keeps
 // the agent's sentence only, never a file's contents, and the next session start shows it to whoever is there.
-export const PROBLEMS = path.join(SDLC, 'problems.jsonl')
-export type Problem = { at: string; what: string }
+const PROBLEMS = path.join(SDLC, 'problems.jsonl')
+type Problem = { at: string; what: string }
 export function cmdProblem(args: Args): void {
   const what = args.pos.join(' ').replace(/\s+/g, ' ').trim()
   if (!what) fail('usage: problem "<what is broken in the environment>"')

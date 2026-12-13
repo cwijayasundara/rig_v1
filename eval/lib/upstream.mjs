@@ -6,7 +6,7 @@ import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 
 const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 << 20, ...opts }).trim()
-export const DEFAULT_CACHE = path.join(os.homedir(), '.cache', 'rig-eval')
+const DEFAULT_CACHE = path.join(os.homedir(), '.cache', 'rig-eval')
 
 // The marker names the sha the directory holds; a directory is reused only when it says the pinned one.
 const MARKER = '.rig-eval-ready'

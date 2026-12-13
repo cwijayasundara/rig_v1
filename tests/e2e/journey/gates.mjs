@@ -44,11 +44,3 @@ export async function gateBuilt(c, sb, { slug, allowedPaths, baseRef = 'main' })
     return stray.length === 0 || `outside the intent: ${stray.join(', ')}`
   })
 }
-
-// Tests for ACs the sprint leaves unchanged must be byte-identical to the base, whether or not pytest is green.
-export async function gateUnchangedTests(c, sb, { baseRef, files }) {
-  await c.check('unchanged sprint 1 tests are byte-identical', () => {
-    const changed = files.filter(f => sb.run('git', ['diff', '--quiet', baseRef, '--', f]).status !== 0)
-    return changed.length === 0 || `edited: ${changed.join(', ')}`
-  })
-}

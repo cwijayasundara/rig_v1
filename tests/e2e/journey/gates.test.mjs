@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { Checks } from '../lib/checks.mjs'
-import { gateUnchangedTests, gateBuilt, gateChart } from './gates.mjs'
+import { gateBuilt, gateChart } from './gates.mjs'
 
 // A throwaway repo with the sandbox surface the gates use.
 function repo() {
@@ -24,18 +24,6 @@ function repo() {
   return { sb, git, write, stub }
 }
 const failed = c => c.failed.map(f => f.name)
-
-test('gateUnchangedTests fails when a listed file differs from the base and passes when none do', async () => {
-  const { sb, git, write } = repo()
-  write('tests/test_a.py', 'a'); write('tests/test_b.py', 'b'); sb.git('add', '-A'); git('commit', '-qm', 'base')
-  const base = git('rev-parse', 'HEAD')
-  const ok = new Checks('t'); await gateUnchangedTests(ok, sb, { baseRef: base, files: ['tests/test_a.py', 'tests/test_b.py'] })
-  assert.deepEqual(failed(ok), [])
-  write('tests/test_b.py', 'changed'); git('add', '-A'); git('commit', '-qm', 'edit')
-  const bad = new Checks('t'); await gateUnchangedTests(bad, sb, { baseRef: base, files: ['tests/test_a.py', 'tests/test_b.py'] })
-  assert.equal(bad.failed.length, 1)
-  assert.match(bad.failed[0].why, /test_b\.py/)
-})
 
 test('gateBuilt fails when a file outside the allowed paths changed', async () => {
   const { sb, git, write } = repo()

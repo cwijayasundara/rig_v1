@@ -26,7 +26,7 @@ const REPRO = /\bRepro:\s*(.+?)\s+→/
 
 export const CASES = [...SHOP_CASES, ...CART_CASES]
 // What a case is applied over: the toy shop with its two changes merged, or shop_app at 26f1105 (real code, Python).
-export const BASES = {
+const BASES = {
   shop: { from: [path.join(FX, 'shop'), path.join(FX, 'remove')], tests: 'test', ext: '.js', run: ['node', '--test', 'test/'] },
   cart: { from: [path.join(ROOT, 'eval/fixtures/review-cart')], tests: 'tests', ext: '.py', run: ['python3', '-m', 'pytest', '-q', '-p', 'no:cacheprovider'] },
 }

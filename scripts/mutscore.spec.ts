@@ -14,8 +14,8 @@ const m = (status: string, line: number, mutatorName = 'ArithmeticOperator') => 
 const stryker = JSON.stringify({ schemaVersion: '2', files: { 'src/a.ts': { language: 'typescript', mutants: [m('Killed', 3), m('Survived', 4, 'EqualityOperator'), m('Timeout', 5), m('NoCoverage', 9, 'BlockStatement'), m('CompileError', 6)] }, 'src/b.ts': { mutants: [m('Killed', 1)] } } })
 const pit = (rows: [string, string, string, number, string][]) => `<?xml version="1.0" encoding="UTF-8"?>\n<mutations>\n${rows.map(([d, s, cls, line, mut]) => `<mutation detected='${d}' status='${s}' numberOfTestsRun='2'><sourceFile>${cls.split('.').pop()}.java</sourceFile><mutatedClass>${cls}</mutatedClass><mutatedMethod>f</mutatedMethod><methodDescription>()I</methodDescription><lineNumber>${line}</lineNumber><mutator>org.pitest.mutationtest.engine.gregor.mutators.${mut}</mutator><indexes><index>1</index></indexes><blocks><block>0</block></blocks><killingTest/><description>x</description></mutation>`).join('\n')}\n</mutations>\n`
 const pitXml = pit([['true', 'KILLED', 'com.acme.Foo', 10, 'MathMutator'], ['false', 'SURVIVED', 'com.acme.Foo', 11, 'NegateConditionalsMutator'], ['false', 'NO_COVERAGE', 'com.acme.Foo', 30, 'VoidMethodCallMutator'], ['true', 'TIMED_OUT', 'com.acme.Bar', 2, 'MathMutator']])
-const cm = (name: string, line: number, summary: string) => ({ scenario: { Mutant: { name: `src/lib.rs:${line}:5: replace f -> i32 with 0`, file: 'src/lib.rs', function: { function_name: 'f' }, span: { start: { line, column: 5 }, end: { line, column: 9 } }, replacement: '0', genre: 'FnValue' } }, summary, log_path: 'log/x.log', diff_path: 'diff/x.diff' })
-const cargo = JSON.stringify({ outcomes: [{ scenario: 'Baseline', summary: 'Success' }, cm('a', 3, 'CaughtMutant'), cm('b', 4, 'MissedMutant'), cm('c', 5, 'Timeout'), cm('d', 6, 'Unviable')], total_mutants: 4 })
+const cm = (line: number, summary: string) => ({ scenario: { Mutant: { name: `src/lib.rs:${line}:5: replace f -> i32 with 0`, file: 'src/lib.rs', function: { function_name: 'f' }, span: { start: { line, column: 5 }, end: { line, column: 9 } }, replacement: '0', genre: 'FnValue' } }, summary, log_path: 'log/x.log', diff_path: 'diff/x.diff' })
+const cargo = JSON.stringify({ outcomes: [{ scenario: 'Baseline', summary: 'Success' }, cm(3, 'CaughtMutant'), cm(4, 'MissedMutant'), cm(5, 'Timeout'), cm(6, 'Unviable')], total_mutants: 4 })
 const tc = (file: string, line: number, extra: string) => `<testcase classname="${file}" file="${file}" line="${line}" name="mutmut ${line}">${extra}</testcase>`
 const mutmut = `<?xml version="1.0" ?><testsuites><testsuite name="mutmut" tests="3" errors="0" failures="1" skipped="0">${tc('app/a.py', 3, '')}${tc('app/a.py', 4, '<failure message="Survived mutant: a + b -> a - b"/>')}${tc('app/b.py', 8, '<failure message="Survived mutant"/>')}</testsuite></testsuites>`
 const MIN = 0.8
@@ -142,7 +142,7 @@ test('the command reads the report file and the registry minScore, and exits 1 o
 
 test('cargo-mutants: a baseline that is not Success, or a report with no mutant scenario, fails closed', () => {
   for (const bad of ['Failure', 'Timeout']) {
-    const r = mutscoreReport('cargo-mutants', JSON.stringify({ outcomes: [{ scenario: 'Baseline', summary: bad }, cm('a', 3, 'CaughtMutant')] }), 'src/lib.rs:3-3', MIN)
+    const r = mutscoreReport('cargo-mutants', JSON.stringify({ outcomes: [{ scenario: 'Baseline', summary: bad }, cm(3, 'CaughtMutant')] }), 'src/lib.rs:3-3', MIN)
     assert.equal(r.exit, 1, bad)
     assert.match(r.text, /^mutation: cannot read the report.*baseline/, bad)
   }

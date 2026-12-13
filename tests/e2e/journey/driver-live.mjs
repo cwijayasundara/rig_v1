@@ -6,8 +6,8 @@ import { totals } from '../assert/process.mjs'
 import { mergeToMain } from '../lib/merge.mjs'
 
 const HERE = import.meta.dirname
-export const INIT_PROMPT = '/rig:init --quick'
-export const SKELETON = path.join(HERE, 'skeleton')
+const INIT_PROMPT = '/rig:init --quick'
+const SKELETON = path.join(HERE, 'skeleton')
 export const ANSWERS = path.join(HERE, 'answers')
 const MAX_CONTINUATIONS = 3
 const MAX_REVISIONS = 2

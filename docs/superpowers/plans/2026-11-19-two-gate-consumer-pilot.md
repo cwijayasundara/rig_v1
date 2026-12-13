@@ -4,7 +4,7 @@
 
 **Outcome** A person approves the sprint artefacts on a chart PR. The agent then plans, builds, tests, repairs, and opens each implementation PR unattended. A person approves the implementation PR after inspecting evidence tied to the approved intent and current revision. One chart approval can cover several implementation PRs. A change to the authorised outcome goes back through the chart gate.
 
-This plan applies the [two-gate design](../../proposals/2026-11-14-two-human-gates.md) to one GitHub consumer. Keep the interactive workflow available. Select a consumer with a runnable application or API, reproducible test setup, an independent reviewer, and at least one historical regression that can serve as an acceptance case.
+This plan applies the [two-gate design](../../HISTORY.md) (`proposals/2026-11-14-two-human-gates.md`, archived) to one GitHub consumer. Keep the interactive workflow available. Select a consumer with a runnable application or API, reproducible test setup, an independent reviewer, and at least one historical regression that can serve as an acceptance case.
 
 ## 1. Establish the pilot baseline
 
