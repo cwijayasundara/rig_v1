@@ -34,10 +34,19 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }} # the PR head: the default merge ref's first parent is the base, so the walk to the last reviewed commit found nothing
       - uses: actions/setup-node@v4
         with:
           node-version: '22.18'
       - run: npm install -g @anthropic-ai/claude-code
+      - name: Load the review gate from the base branch
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          # the gate that judges both reviews is the base's, so a PR cannot loosen it; a base without one yet (the upgrade PR) uses this PR's copy, and a person reviews that PR
+          mkdir -p "$RUNNER_TEMP/sdlc"
+          if git cat-file -e "origin/$BASE:.rig/bin/reviewgate.ts" 2>/dev/null; then git ls-tree --name-only "origin/$BASE" .rig/bin/ | while IFS= read -r f; do git show "origin/$BASE:$f" > "$RUNNER_TEMP/sdlc/$(basename "$f")"; done
+          else echo "::notice::bootstrap: no review gate on $BASE yet; using this PR's copy. This PR needs human review."; cp .rig/bin/* "$RUNNER_TEMP/sdlc/"; fi
       - name: Reuse an earlier passing review
         id: once
         env:
@@ -74,8 +83,8 @@ jobs:
               [ -n "$id" ] || continue
               rm -rf "$RUNNER_TEMP/prev"; mkdir -p "$RUNNER_TEMP/prev"
               gh api "repos/$REPO/actions/artifacts/$id/zip" > "$RUNNER_TEMP/prev.zip" 2>/dev/null && unzip -o -q "$RUNNER_TEMP/prev.zip" -d "$RUNNER_TEMP/prev" 2>/dev/null || break
-              # both reviews gave a real verdict (an off-switch pass reviewed nothing)
-              ok=1; for f in review.md security.md; do grep -qE '^verdict: ' "$RUNNER_TEMP/prev/$f" 2>/dev/null && ! grep -q 'rig is off' "$RUNNER_TEMP/prev/$f" || ok=0; done
+              # both saved reviews are valid reviews (an off-switch pass reviewed nothing), judged by the base's gate
+              ok=1; for f in review.md security.md; do node --disable-warning=ExperimentalWarning "$RUNNER_TEMP/sdlc/sdlc.ts" review-gate "$RUNNER_TEMP/prev/$f" --evidence || ok=0; done
               [ "$ok" = 1 ] && since="$c"
               break
             done
@@ -133,14 +142,11 @@ jobs:
           SKIP: ${{ steps.once.outputs.skip }}
         run: |
           if [ "$SKIP" = true ]; then echo "a label change on a head that already passed ai-review: nothing to gate"; exit 0; fi
-          # only a critical or high item under ## Findings fails the job: ## Pre-existing stood before this change, and a medium finding is for the person
-          gate() {
-            if [ ! -s "$1" ] || ! grep -qE '^verdict: ' "$1"; then echo "::error::the $2 gave no verdict line (did claude run? check CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY)"; return 1; fi
-            if awk '/^## /{f=($0 ~ /^## Findings/)} f' "$1" | grep -qE '\[severity: (critical|high)\]'; then echo "::error::the $2 reported critical or high findings"; return 1; fi
-          }
+          # the base's gate: a critical or high item under ## Findings fails the job (## Pre-existing stood before this change, a medium finding is for the person), and so does any answer that is not a well-formed review
+          G() { node --disable-warning=ExperimentalWarning "$RUNNER_TEMP/sdlc/sdlc.ts" review-gate "$1" --label "$2"; }
           ok=0
-          gate "$RUNNER_TEMP/review.md" "AI review" || ok=1
-          gate "$RUNNER_TEMP/security.md" "security review" || ok=1
+          G "$RUNNER_TEMP/review.md" "AI review" || ok=1
+          G "$RUNNER_TEMP/security.md" "security review" || ok=1
           exit $ok
   lead-override:
     needs: ai-review

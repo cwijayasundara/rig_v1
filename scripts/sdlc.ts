@@ -18,7 +18,7 @@ import { runCommand, recordRun } from './runs.ts'
 import { cmdVendor, installPluginOnly, installStandalone, inventory, older, pluginVersion } from './vendor.ts'; import { parseProfile } from './profile.ts'; import { cmdOff, cmdOn } from './off.ts'; import { weakeningLines } from './weaken.ts'
 import { cmdUpgrade } from './upgrade.ts'
 import { cmdBaseline } from './initbaseline.ts'
-import { cmdVerify, cmdHoldout } from './verify.ts'; import { cmdMutscore } from './mutscore.ts'
+import { cmdVerify, cmdHoldout } from './verify.ts'; import { cmdMutscore } from './mutscore.ts'; import { cmdReviewGate } from './reviewgate.ts'
 import { cmdHooks, cmdCheckPush } from './githooks.ts'
 import { cmdTrailer } from './gate.ts'; import { cmdChecklist } from './checklist.ts'; import { landChart } from './chartmerge.ts'
 import { cmdPr } from './pr.ts'; import { cmdPlanCheck } from './plancheck.ts'
@@ -453,7 +453,7 @@ const COMMANDS: Record<string, (args: Args) => void> = {
   superpowers: () => out(superpowersWarning() || 'superpowers: ok'),
   pr: cmdPr, carry: cmdCarry, 'plan-check': cmdPlanCheck,
   run: cmdRun,
-  'contracts-check': () => cmdContractsCheck(), verify: cmdVerify, holdout: cmdHoldout, mutscore: cmdMutscore,
+  'contracts-check': () => cmdContractsCheck(), verify: cmdVerify, holdout: cmdHoldout, mutscore: cmdMutscore, 'review-gate': cmdReviewGate,
   hook: cmdHook,
   diff: cmdDiff,
   baseline: () => cmdBaseline(),

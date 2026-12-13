@@ -69,11 +69,17 @@ test('ai-review runs on every same-repo PR, and only the lead override needs the
   assert.equal(lo.needs, 'ai-review')
 })
 
-test('ai-review runs a security pass from the base branch and gates on ## Findings only', () => {
+test('ai-review runs a security pass from the base branch and gates both reviews with the base branch\'s review-gate', () => {
   const t = read('templates/rig-check.yml')
   assert.match(t, /git show "origin\/\$BASE:\.rig\/security-brief\.md"/)
-  assert.match(t, /awk '\/\^## \/\{f=\(\$0 ~ \/\^## Findings\/\)\} f'/, 'the Findings section ends at the next heading, whatever it starts with')
-  assert.doesNotMatch(t, /grep -qE '\\\[severity: \(critical\|high\)\\\]' "\$RUNNER_TEMP\/review\.md"/, 'the whole-file grep would fail on Pre-existing items')
+  const steps = (parse(t) as Workflow).jobs!['ai-review']!.steps as { id?: string; name?: string; run?: string; env?: Record<string, string> }[]
+  const load = steps.findIndex(s => s.name === 'Load the review gate from the base branch'), gate = steps.find(s => s.name === 'Gate on both reviews')!
+  assert.ok(load >= 0 && load < steps.findIndex(s => s.id === 'prev'), 'loaded before the saved review is judged')
+  assert.match(steps[load]!.run ?? '', /git cat-file -e "origin\/\$BASE:\.rig\/bin\/reviewgate\.ts"[\s\S]*git show "origin\/\$BASE:\$f"/, 'the gate comes from the base')
+  assert.ok(!hasSecret(steps[load]!.env) && !hasSecret(gate.env), 'no secret reaches the gate')
+  for (const [f, label] of [['review.md', 'AI review'], ['security.md', 'security review']]) assert.match(gate.run ?? '', new RegExp(`G "\\$RUNNER_TEMP/${f}" "${label}"`), f)
+  assert.match(gate.run ?? '', /G\(\) \{ node --disable-warning=ExperimentalWarning "\$RUNNER_TEMP\/sdlc\/sdlc\.ts" review-gate "\$1" --label "\$2"; \}/)
+  assert.doesNotMatch(t, /awk '/, 'no Markdown grep decides the gate')
 })
 
 test('both CI reviewers are told what Pre-existing is and that it never changes the verdict, and the gate fails closed', () => {
@@ -82,7 +88,6 @@ test('both CI reviewers are told what Pre-existing is and that it never changes 
   assert.equal((t.match(/Pre-existing items never change the verdict/g) ?? []).length, 2)
   assert.doesNotMatch(t, /\.rig\/review-brief\.md/, 'nothing installs that path; vendored templates live under .rig/templates/')
   assert.match(t, /set -o pipefail/)
-  assert.match(t, /no verdict line/, 'an empty or failed review run blocks with a clear reason')
   assert.doesNotMatch(t, /"verdict: pass" \]/, 'the verdict word alone never fails the gate: only a critical or high finding does')
 })
 
@@ -153,6 +158,8 @@ test('ai-review on a push reviews only the commits since the last saved review, 
   assert.match(job.if ?? '', /!github\.event\.pull_request\.draft/, 'a draft is not reviewed')
   assert.match(JSON.stringify(w.on), /ready_for_review/, 'marking it ready reviews it')
   const steps = job.steps, prev = steps.find(s => s.id === 'prev')!
+  // The default pull_request checkout is the synthetic merge, whose first parent is the base: the walk back never met a reviewed PR commit (independent review a14b676, finding 1).
+  assert.equal(steps.find(s => (s.uses ?? '').startsWith('actions/checkout@'))!.with?.ref, '${{ github.event.pull_request.head.sha }}', 'ai-review reads the PR head')
   assert.match(prev.if ?? '', /steps\.once\.outputs\.skip != 'true'/)
   for (const n of ['Review the diff with a clean context', 'Review the diff for security']) assert.equal(steps.find(s => s.name === n)!.env?.SINCE, '${{ steps.prev.outputs.since }}', n)
   const save = steps.find(s => s.name === 'Save this review for the next push')!
@@ -163,7 +170,7 @@ test('ai-review on a push reviews only the commits since the last saved review, 
   assert.equal((t.match(/The same problem in several places is one finding: give its first path:line and name the other places in it\. \$prior" \| tee/g) ?? []).length, 2)
 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prev-')), repo = path.join(dir, 'repo'), bin = path.join(dir, 'bin'), tmp = path.join(dir, 'tmp')
-  fs.mkdirSync(repo); fs.mkdirSync(bin); fs.mkdirSync(tmp)
+  fs.mkdirSync(repo); fs.mkdirSync(bin); fs.mkdirSync(tmp); fs.symlinkSync(path.join(ROOT, 'scripts'), path.join(tmp, 'sdlc')) // the gate the load step copies from the base
   const git = (...a: string[]): string => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: repo, encoding: 'utf8', env: { PATH: process.env.PATH, HOME: dir } }).stdout.trim()
   const commit = (f: string): string => { fs.writeFileSync(path.join(repo, f), f); git('add', f); git('commit', '-qm', f); return git('rev-parse', 'HEAD') }
   git('init', '-q', '-b', 'main'); commit('base'); git('update-ref', 'refs/remotes/origin/main', 'HEAD')
@@ -180,6 +187,7 @@ test('ai-review on a push reviews only the commits since the last saved review, 
     return { since: /since=(.*)/.exec(fs.readFileSync(out, 'utf8'))?.[1] ?? 'missing', asked: fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '' }
   }
   const good = zipOf('verdict: changes-needed\n## Findings\n- [severity: high] a:1: x → y\n', 'verdict: pass\n')
+  assert.equal(run({ ACTION: 'synchronize', GH_ZIP: zipOf('verdict: changes-needed\n## Issues\n- [severity: high] a:1: x → y\n', 'verdict: pass\n') }).since, '', 'a malformed saved review is not reused')
   const opened = run({ ACTION: 'opened', GH_ZIP: good })
   assert.equal(opened.since, '', 'opened is a full review'); assert.equal(opened.asked, '', 'and asks nothing')
   assert.equal(run({ ACTION: 'ready_for_review', GH_ZIP: good }).since, '', 'ready for review is a full review')
@@ -189,6 +197,8 @@ test('ai-review on a push reviews only the commits since the last saved review, 
   assert.equal(run({ ACTION: 'synchronize', GH_ZIP: good, GH_FAIL: '1' }).since, '', 'an unreadable answer: full review')
   assert.equal(run({ ACTION: 'synchronize', GH_ZIP: zipOf('verdict: pass (rig is off: x)\n', 'verdict: pass\n') }).since, '', 'an off-switch pass reviewed nothing')
   assert.equal(run({ ACTION: 'synchronize', GH_ZIP: zipOf('no verdict\n', 'verdict: pass\n') }).since, '', 'a review without a verdict does not count')
+  git('checkout', '-q', '--detach', 'origin/main'); git('merge', '-q', '--no-ff', '--no-edit', 'pr')
+  assert.equal(run({ ACTION: 'synchronize', GH_ZIP: good }).since, '', 'on the merge ref the walk finds nothing: hence the head checkout'); git('checkout', '-q', 'pr')
   git('checkout', '-q', 'main'); commit('main2'); git('update-ref', 'refs/remotes/origin/main', 'HEAD'); git('checkout', '-q', 'pr'); git('merge', '-q', '--no-edit', 'main'); commit('c')
   assert.equal(run({ ACTION: 'synchronize', GH_ZIP: good }).since, '', 'a merge from the base since the review: full review')
 })
