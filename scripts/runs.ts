@@ -43,9 +43,16 @@ export function tailOf(text: string): string {
   return t.length > TAIL_CHARS ? t.slice(-TAIL_CHARS) : t
 }
 
+// One verification's deadline (verify.ts; independent review a14b676, finding 7): past it no command starts, and each gets at most what is left.
+let deadline: number | null = null
+export const setDeadline = (at: number | null): void => { deadline = at }
+export const deadlineLeft = (): number | null => (deadline === null ? null : deadline - Date.now())
+
 export function runCommand(cmd: string, opts: { cwd?: string; timeoutMs?: number; env?: Record<string, string>; unsetEnv?: RegExp; text?: (full: string) => void } = {}): RunRow {
   const started = Date.now()
-  const timeoutMs = opts.timeoutMs ?? 600_000
+  const left = deadlineLeft()
+  if (left !== null && left <= 0) return { at: now(), cmd: maskSecrets(cmd), exit: TIMED_OUT, ms: 0, tail: 'not started: the verification deadline had passed', timedOut: true }
+  const timeoutMs = Math.min(opts.timeoutMs ?? 600_000, left ?? Infinity)
   // A declared `node --test` must really run even when sdlc itself runs inside a node test process.
   const env: Record<string, string | undefined> = { ...process.env, RIG_SDLC: path.join(import.meta.dirname, 'sdlc.ts'), ...(opts.env ?? {}) }
   if (opts.unsetEnv) for (const k of Object.keys(env)) if (opts.unsetEnv.test(k)) delete env[k]

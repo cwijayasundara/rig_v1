@@ -38,6 +38,21 @@ test('contracts validate before they run at verify; a failing validate skips run
   assert.deepEqual(fs.readFileSync(mark, 'utf8').trim().split('\n'), ['validate'])
 })
 
+// Independent review a14b676, finding 7: each stage had its own allowance (contracts at least 600 s), so verify could run far past its budget.
+test('verify holds one deadline: a slow contract run is cut at the budget, and no sensor starts after it', () => {
+  const mark = path.join(repo, '..', `d-${path.basename(repo)}.txt`)
+  const slow = (name: string, ms: number) => `node -e "require('fs').appendFileSync('${mark.replaceAll('\\', '/')}', '${name}\\n'); setTimeout(() => {}, ${ms})"`
+  write(repo, '.rig/sensors.json', JSON.stringify({ sensors: [{ id: 'lint', cmd: slow('lint', 0), cadence: 'commit', blocks: true, guide: 'Lint is clean.' }], contracts: { files: ['api/**'], run: slow('run', 6000) } }))
+  approvedChange(repo, 'demo')
+  const t0 = Date.now(), r = sdlc(repo, ['verify', 'demo', '--budget-ms', '2000'])
+  assert.ok(Date.now() - t0 < 4500, `verify took ${Date.now() - t0} ms on a 2000 ms budget`)
+  assert.equal(r.code, 1)
+  const blocks = verifyJson().blocks.join('\n')
+  assert.match(blocks, /contracts: the behavioural suite failed \(exited 124, timed out\)/)
+  assert.match(blocks, /lint/, 'a mandatory sensor left unrun blocks')
+  assert.deepEqual(fs.readFileSync(mark, 'utf8').trim().split('\n'), ['run'], 'no command starts after the deadline')
+})
+
 test('a behaviour with no test that names it fails traceability', () => {
   write(repo, '.rig/sensors.json', JSON.stringify({ sensors: [] }))
   approvedChange(repo, 'demo')

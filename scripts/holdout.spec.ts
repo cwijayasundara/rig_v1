@@ -204,6 +204,13 @@ test('a file changed between the write and the run fails its sha256 check', () =
   assert.deepEqual(JSON.parse(out), { passed: 1, failing: ['TC-2'] })
 })
 
+// Independent review a14b676, finding 7: a holdout case runs inside verify's deadline, and one left unrun is not a pass.
+test('holdout cases share the verification deadline: past it none starts and each counts as failing', () => {
+  const lib = path.resolve(import.meta.dirname, 'runs.ts')
+  const out = holdoutJs(`const R = await import(${JSON.stringify(pathToFileURL(lib).href)}); R.setDeadline(Date.now() - 1); const t0 = Date.now(); const r = H.runCases([{ rel: 'a/TC-1.holdout.js', data: Buffer.from('setTimeout(() => {}, 3000)\\n') }], 'node {file}'); return { ...r, fast: Date.now() - t0 < 1000 }`)
+  assert.deepEqual(JSON.parse(out), { passed: 0, failing: ['TC-1'], fast: true })
+})
+
 test('cases run from a temp copy with the CI output variables stripped, in --ci and locally', () => {
   const spy = "const path = require('path')\nconst out = path.relative(process.cwd(), process.argv[1])\nif (!out.startsWith('..') || !path.basename(path.dirname(process.argv[1])).length || ['GITHUB_STEP_SUMMARY', 'GITHUB_OUTPUT', 'GITHUB_ENV', 'GITHUB_PATH'].some(k => process.env[k])) process.exit(1)\n"
   write(repo, '.rig/sensors.json', JSON.stringify({ sensors: [], holdout: 'node {file}' }))
