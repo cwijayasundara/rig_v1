@@ -14,7 +14,7 @@ type BuiltinId = typeof BUILTIN_IDS[number]
 const RESERVED_IDS: readonly string[] = [...new Set(['commands', 'plan-gate', 'human-approval', 'sync', ...RULES, ...SENSOR_NAMES.filter(n => !(BUILTIN_IDS as readonly string[]).includes(n))])]
 export const ALWAYS_ON: BuiltinId[] = ['secrets', 'harness-tamper']
 
-export type RegistrySensor = { id: string; cmd?: string; builtin?: true; cadence: Cadence; blocks: boolean; guide: string; timeoutMs?: number; enabled: boolean; options?: Record<string, unknown>; ratchet?: 'down' | 'up' }
+export type RegistrySensor = { id: string; cmd?: string; builtin?: true; cadence: Cadence; blocks: boolean; guide: string; timeoutMs?: number; enabled: boolean; options?: Record<string, unknown>; ratchet?: 'down' | 'up'; failed?: string }
 export type Paths = { tests: string[]; testSupport: string[]; fixtures: string[]; ignore: string[] }
 // The risk tier's knobs (proposal 2026-10-27 B1, B2): paths that always want a person, the diff size above which a person looks, and whether rig-check requires the approval.
 export type Risk = { enforce: boolean; gate?: 'enforce' | 'observe'; alwaysHuman: string[]; maxLines: number; hardCap: boolean; window: number; maxRevertRate: number }
@@ -37,7 +37,7 @@ const BUILTIN_DEFAULTS: Record<BuiltinId, Base> = {
 }
 const GENERIC_TESTS = ['**/test/**', '**/tests/**', '**/__tests__/**']
 const DEFAULT_POLICY: Policy = { haiku: 'continuous', sonnet: 'continuous', opus: 'continuous', default: 'continuous' }
-const SENSOR_KEYS = ['id', 'cmd', 'builtin', 'cadence', 'blocks', 'count', 'guide', 'timeoutMs', 'enabled', 'options', 'ratchet']
+const SENSOR_KEYS = ['id', 'cmd', 'builtin', 'cadence', 'blocks', 'count', 'guide', 'timeoutMs', 'enabled', 'options', 'ratchet', 'failed']
 const TOP_KEYS = ['stack', 'gates', 'humanApproval', 'risk', 'contracts', 'holdout', 'mutation', 'proof', 'models', 'paths', 'sensors', 'policy', 'knownRed']
 const KEBAB = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
@@ -97,14 +97,16 @@ function parseSensor(raw: unknown, at: string, errors: string[]): RegistrySensor
   const opts = isObject(raw.options) ? raw.options : {}
   if (id === 'layering' && 'layers' in opts && !(Array.isArray(opts.layers) && opts.layers.every(l => isObject(l) && typeof l.from === 'string' && isStringList(l.mustNotImport) && typeof l.why === 'string'))) errors.push(`${at}.options.layers must be a list of { from, mustNotImport: [...], why }`)
   if (id === 'size') for (const [k, v] of Object.entries(opts)) if (!['fileLines', 'diffLines', 'lineChars'].includes(k) || !posInt(v)) errors.push(`${at}.options.${k} must be one of fileLines, diffLines, lineChars with a positive integer`)
+  if ('failed' in raw && (builtin || !capturing(raw.failed))) errors.push(`${at}.failed must be a regular expression with a capture group (the failing test id) on a command sensor`)
   for (const k of Object.keys(raw)) if (!SENSOR_KEYS.includes(k)) errors.push(`${at}: unknown key "${k}"`)
   if (errors.length !== before) return null
   const timeout = raw.timeoutMs
   const options = raw.options
   const common = { cadence: cadence as Cadence, blocks: blocks as boolean, guide: (guide as string).trim(), enabled: enabled as boolean, ...(posInt(timeout) ? { timeoutMs: timeout } : {}) }
   if (builtin) return { id, builtin: true, ...common, ...(isObject(options) ? { options } : {}) }
-  return { id, cmd: raw.cmd as string, ...common, ...(raw.ratchet === 'down' || raw.ratchet === 'up' ? { ratchet: raw.ratchet } : {}) }
+  return { id, cmd: raw.cmd as string, ...common, ...(raw.ratchet === 'down' || raw.ratchet === 'up' ? { ratchet: raw.ratchet } : {}), ...(typeof raw.failed === 'string' ? { failed: raw.failed } : {}) }
 }
+const capturing = (p: unknown): boolean => { try { return typeof p === 'string' && new RegExp(`${p}|`).exec('')!.length > 1 } catch { return false } }
 
 function parseSensors(raw: unknown, errors: string[]): RegistrySensor[] {
   if (!Array.isArray(raw)) { errors.push('sensors must be a list'); return BUILTIN_IDS.map(builtinSensor) }
@@ -234,7 +236,7 @@ export function parseRegistry(text: string): { registry: Registry; errors: strin
   if (!isObject(value)) return { registry, errors: ['sensors.json must be a JSON object'] }
   const errors: string[] = []
   parseSections(value, registry, errors)
-  for (const id of registry.knownRed) if (!registry.sensors.some(s => s.id === id && s.cmd)) errors.push(`knownRed: "${id}" is not a command sensor`)
+  for (const id of registry.knownRed) if (!registry.sensors.some(s => s.id === id.split(':')[0] && s.cmd)) errors.push(`knownRed: "${id}" is not a command sensor`)
   for (const k of Object.keys(value)) if (!TOP_KEYS.includes(k)) errors.push(`unknown key "${k}"`)
   return { registry, errors }
 }
@@ -320,7 +322,7 @@ export function isRegistryShape(text: string): boolean {
 export function updateKnownRed(text: string, add: string[], remove: string[]): string {
   const raw = JSON.parse(text) as Record<string, unknown>
   const drop = new Set(remove)
-  const now = (isStringList(raw.knownRed) ? raw.knownRed : []).filter(k => !drop.has(k))
+  const now = (isStringList(raw.knownRed) ? raw.knownRed : []).filter(k => !drop.has(k) && !drop.has(k.split(':')[0] ?? '')) // a sensor's id drops its per-test entries too
   for (const k of add) if (!now.includes(k)) now.push(k)
   raw.knownRed = now
   return JSON.stringify(raw, null, 2) + '\n'

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { spawnSync } from 'node:child_process'
 import { loadPacks, parsePack, detectStacks, packRegistry, PACKS_DIR } from './stackpacks.ts'
 import { adaptPack } from './stackadapt.ts'
 import { NOT_RUN_HERE } from './sensors.ts'
@@ -149,6 +150,25 @@ test('every skip echo of the layers, sast and audit commands is a NOT_RUN_HERE t
     }
   }
   assert.ok(seen >= 10, 'the packs were read')
+})
+
+// Independent review a14b676, finding 8: a missing jscpd report read as 0% duplication, a pass that could also set the ratchet to 0.
+test('every duplication command prints a real number, says so when jscpd wrote no report, and fails on a corrupt one', { skip: process.platform === 'win32' }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dup-')), bin = path.join(dir, 'bin'); fs.mkdirSync(bin)
+  fs.writeFileSync(path.join(bin, 'npx'), '#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = --output ] && out="$2"; shift; done\ncase "$STUB" in zero) printf \'{"statistics":{"total":{"percentage":0}}}\' > "$out/jscpd-report.json" ;; some) printf \'{"statistics":{"total":{"percentage":3.5}}}\' > "$out/jscpd-report.json" ;; corrupt) printf \'{\' > "$out/jscpd-report.json" ;; esac\n', { mode: 0o755 })
+  let seen = 0
+  for (const p of loadPacks(PACKS_DIR).packs) {
+    const cmd = packRegistry(p).sensors.find(s => s.id === 'duplication')?.cmd
+    if (!cmd) continue
+    seen++
+    const run = (STUB: string) => { const r = spawnSync('bash', ['-c', cmd], { cwd: dir, encoding: 'utf8', env: { PATH: bin + ':' + process.env.PATH, STUB } }); return { code: r.status, last: r.stdout.trim().split('\n').at(-1) ?? '' } }
+    assert.deepEqual(run('zero'), { code: 0, last: '0' }, `${p.stack}: a real zero stays zero`)
+    assert.deepEqual(run('some'), { code: 0, last: '3.5' }, p.stack)
+    const none = run('none')
+    assert.equal(none.code, 0, p.stack); assert.match(none.last, NOT_RUN_HERE, `${p.stack}: no report is not 0`); assert.doesNotMatch(none.last, /^\d/)
+    assert.notEqual(run('corrupt').code, 0, `${p.stack}: a corrupt report is a tool error`)
+  }
+  assert.ok(seen >= 8, 'the packs were read')
 })
 
 // pip-audit with no argument audits the machine's site-packages, not the project (shop_app 2026-10-27: unrelated local packages in the evidence).

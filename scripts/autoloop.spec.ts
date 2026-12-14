@@ -20,7 +20,9 @@ test('by default nothing between a charted intent and its PR waits for a person'
   assert.match(s, /decide each `settled: no` reason yourself[^\n]*`\(proposed at start\)`; the PR lists them/)
   assert.match(p, /Status `build` \(the default[^\n]*do not stop; run `S plan-check <slug> --commit`[^\n]*call the Skill tool: skill `rig:build`, args `<slug>`, in this turn/)
   assert.match(p, /Status `approve` \(`gates\.plan: true`\): never approve yourself/)
-  assert.match(t, /S waive --request holdout[^\n]*never end with options for the person/)
+  // verify adds a failing holdout case to its blocks after the waivers, so a requested waiver never unblocks it (independent review a14b676, finding 5)
+  assert.doesNotMatch(t, /waive --request holdout/)
+  assert.match(t, /A holdout case is never waived[^\n]*S pr <slug> --draft "holdout <failing case ids>[^\n]*stop there[^\n]*never end with options for the person/)
 })
 
 test('build continues into test, and test into pr, in the same turn', () => {
