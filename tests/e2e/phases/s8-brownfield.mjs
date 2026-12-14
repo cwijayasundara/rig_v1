@@ -106,6 +106,10 @@ async function cjs(out) {
 
   // One scripted /rig:start change on the existing code, to ship.
   const driver = scriptedDriver(sb, REFUND)
+  // runChange is the per-change approval workflow (gates.plan true); the shipped default became false (98bd292), where plan-check refuses it.
+  const planOn = json(sb.read('.rig/sensors.json'))
+  sb.write('.rig/sensors.json', `${JSON.stringify({ ...planOn, gates: { ...planOn.gates, plan: true } }, null, 2)}\n`)
+  sb.commitAll('chore: gates.plan on (per-change approval)')
   const { slug, notes } = await runChange(sb, REFUND, driver)
   for (const n of notes) await c.check(n.title, () => n.ok || n.why)
   await assertChange(c, sb, slug, REFUND)

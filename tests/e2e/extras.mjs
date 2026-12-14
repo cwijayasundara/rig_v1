@@ -21,6 +21,11 @@ const FLOOR = { 'S0 install': 14, 'S1 brief': 3, 'S2 ': 22, 'S3 ': 27, 'S4 deplo
 export async function runExtras({ out }) {
   const sb = createSandbox({ name: 'extras', out })
   const results = [await install(sb), await runBrief(sb)]
+  // S2-S6 drive each change through the person's per-change approval (runChange: approve, then build), the gates.plan true workflow.
+  // The shipped default became false (98bd292), where a contract added on a change branch goes back to the chart; S7 tests that gate itself.
+  const reg = JSON.parse(sb.read('.rig/sensors.json'))
+  sb.write('.rig/sensors.json', `${JSON.stringify({ ...reg, gates: { ...reg.gates, plan: true } }, null, 2)}\n`)
+  sb.commitAll('chore: gates.plan on (per-change approval)')
   const s2 = await runShopChange(sb, S2, scriptedDriver(sb, S2), { first: true })
   results.push(s2.checks)
   if (sb.git('rev-parse', '--abbrev-ref', 'HEAD') !== 'main') mergeToMain(sb, s2.slug)
