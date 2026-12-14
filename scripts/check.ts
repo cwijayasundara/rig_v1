@@ -6,7 +6,7 @@ import { waiverLive, UNREQUESTABLE,
   type Args, type Waiver,
 } from './core.ts'
 import { parseRules, formatFindings, warnLines, matchesAny, isTest, isSource, ghPages, revertLabelledPrs, planFiles, type FileDiff, type Finding, type Rule } from './model.ts'
-import { withoutFixtures, testTamper, suppressions, layering, size, secretsInDiff, rulesSensor, harnessTamper, isProtected, behaviourIds, behaviourText, missingBehaviours, ranNothing } from './sensors.ts'
+import { withoutFixtures, testTamper, suppressions, layering, size, secretsInDiff, rulesSensor, harnessTamper, isProtected, behaviourIds, behaviourText, missingBehaviours, ranNothing, NOT_RUN_HERE } from './sensors.ts'
 import { readBaseline, snapshot, turnDiff, fileDiff, branchDiff, showAt, fileLines, stagedDiff, showStaged } from './diffs.ts'
 import { runCommand, recordRun, normCmd } from './runs.ts'; import { sensorCites } from './sensorcite.ts'; import { knownTests, judgeKnownRed } from './knownred.ts'
 import { proofOnBase } from './redproof.ts'
@@ -129,6 +129,8 @@ export function runSensors(r: Registry, at: Cadence, slug: string | null, budget
       findings.push({ sensor: s.id, severity: s.blocks ? 'block' : 'warn', message: `${s.id} ran no tests (exit 0, but the runner reports none executed): ${s.guide}`, fix: `make the runner find and execute the tests, then rerun: ${cmd}` })
       continue
     }
+    const said = row.tail.trimEnd().split('\n').at(-1) ?? '' // a NOT_RUN_HERE last line checked nothing: no pass, no ratchet, no clearing
+    if (row.exit === 0 && NOT_RUN_HERE.test(said)) { findings.push({ sensor: s.id, severity: 'warn', message: `${s.id} checked nothing here: ${said.trim().slice(0, 200)}`, fix: 'install or configure what it names; until then CI or a person checks it' }); continue }
     if (row.exit === 0) {
       if (known || tests.length) cleared.push(s.id)
       if (s.ratchet) findings.push(...ratchetFinding(s, s.ratchet, lastNumber(row.tail), r.ratchets ?? {}, ratchetWrite))
