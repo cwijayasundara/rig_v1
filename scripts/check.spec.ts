@@ -312,6 +312,34 @@ test('ship: an old committed test naming B2 does not satisfy this change\'s B2',
   assert.match(check('--at', 'ship', '--base', 'main', '--slug', 'sub').stdout, /B2 \(negative numbers\) has no test that names it/)
 })
 
+// Independent review a14b676, finding 4: one rule names a behaviour or an acceptance criterion, at ship and at CI alike.
+test('ship: an untouched comment in a test file the branch edits does not name a behaviour', () => {
+  write(repo, 'test/sub.test.js', "// B2 from long ago\n")
+  featureRepo()
+  write(repo, '.rig/changes/sub/spec.md', '# Spec\n\n## Behaviours\n- B1 subtract\n- B2 negative numbers\n')
+  write(repo, 'src/sub.js', 'export const sub = (a, b) => a - b\n')
+  write(repo, 'test/sub.test.js', "// B2 from long ago\nimport { test } from 'node:test'\nimport assert from 'node:assert'\nimport { sub } from '../src/sub.js'\ntest('B1 subtracts', () => assert.equal(sub(3, 1), 2))\n")
+  assert.match(check('--at', 'ship', '--base', 'main', '--slug', 'sub').stdout, /B2 \(negative numbers\) has no test that names it/)
+})
+
+test('ship: a skipped test does not name a behaviour', () => {
+  featureRepo()
+  write(repo, '.rig/changes/sub/spec.md', '# Spec\n\n## Behaviours\n- B1 subtract\n- B2 negative numbers\n')
+  write(repo, 'src/sub.js', 'export const sub = (a, b) => a - b\n')
+  write(repo, 'test/sub.test.js', "import { test } from 'node:test'\nimport assert from 'node:assert'\nimport { sub } from '../src/sub.js'\ntest('B1 subtracts', () => assert.equal(sub(3, 1), 2))\ntest.skip('B2 negative', () => assert.equal(sub(1, 3), -2))\n")
+  assert.match(check('--at', 'ship', '--base', 'main', '--slug', 'sub').stdout, /B2 \(negative numbers\) has no test that names it/)
+})
+
+test('ship: an acceptance criterion a behaviour cites needs a test that names it, not only at pr', () => {
+  featureRepo()
+  write(repo, '.rig/product/sprints/sprint-1/intents/sub.md', '---\nslug: sub\nsprint: 1\n---\n# Sub\n\n## Behaviours\n- B1 (FR-1, AC-1.2): subtract\n\n## Open questions\nnone\n')
+  write(repo, 'src/sub.js', 'export const sub = (a, b) => a - b\n')
+  write(repo, 'test/sub.test.js', "import { test } from 'node:test'\nimport assert from 'node:assert'\nimport { sub } from '../src/sub.js'\ntest('B1 subtracts', () => assert.equal(sub(3, 1), 2))\n")
+  assert.match(check('--at', 'ship', '--base', 'main', '--slug', 'sub').stdout, /\[traceability\][\s\S]*B1 AC-1\.2: no test names this acceptance criterion/)
+  write(repo, 'test/sub.test.js', "import { test } from 'node:test'\nimport assert from 'node:assert'\nimport { sub } from '../src/sub.js'\ntest('B1 AC-1.2 subtracts', () => assert.equal(sub(3, 1), 2))\n")
+  assert.doesNotMatch(check('--at', 'ship', '--base', 'main', '--slug', 'sub').stdout, /no test names this acceptance criterion/)
+})
+
 test('ship: a fixture added in the branch travels with the tests, so an already-passing test is not a false red', () => {
   featureRepo()
   write(repo, 'test/fixtures/data.json', '{ "n": 3 }\n')
