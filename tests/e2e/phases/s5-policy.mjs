@@ -31,6 +31,10 @@ export async function runPolicy(sb) {
   const c = new Checks('S5 policy')
   const start = sb.git('rev-parse', 'HEAD')
   sb.git('checkout', '-q', '-b', PROBE)
+  // The shipped policy is continuous for every family (4a0eaae); this stage pins Opus to final to keep testing the final mechanics.
+  const reg = JSON.parse(sb.read('.rig/sensors.json'))
+  sb.write('.rig/sensors.json', `${JSON.stringify({ ...reg, policy: { ...reg.policy, opus: 'final' } }, null, 2)}\n`)
+  sb.commitAll('chore: opus runs under the final policy')
   try {
     const cont = turn(sb, 'pol-sonnet', 'claude-sonnet-5-5')
     const fin = turn(sb, 'pol-opus', 'claude-opus-5-5')

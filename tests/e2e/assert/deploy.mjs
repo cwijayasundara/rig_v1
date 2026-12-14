@@ -59,7 +59,8 @@ const cli = () => fs.readFileSync(path.join(PLUGIN, 'scripts/sdlc.ts'), 'utf8')
 
 // One workflow template: it parses and defines jobs, and every sdlc.ts subcommand it calls exists in the CLI's command table.
 async function assertWorkflowText(c, name, text) {
-  const known = cmd => new RegExp(`^\\s+'?${cmd}'?:`, 'm').test(cli())
+  // a key of the command table, at the start of its line or after another key on it (`wiki: ..., dream: ...`)
+  const known = cmd => new RegExp(`(?:^\\s+|,\\s*)'?${cmd}'?:`, 'm').test(cli())
   await c.check(`workflow ${name}: parses as YAML with jobs`, () => Object.keys(parse(text).jobs ?? {}).length > 0 || 'no jobs')
   const code = text.split('\n').filter(l => !/^\s*#/.test(l)).join('\n')
   const cmds = [...code.matchAll(/sdlc\.ts\s+([a-z][a-z-]*)/g)].map(m => m[1])
