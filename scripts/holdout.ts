@@ -11,6 +11,7 @@ import { parseRegistry } from './registry.ts'
 import { showAt } from './diffs.ts'
 import { shQuote } from './model.ts'
 import { parseCases, requiredHoldouts } from './chartcheck.ts'
+import { deadlineLeft } from './runs.ts'
 
 type HoldoutResult = { sprint: number | null; passed: number; total: number; failing: string[]; none: boolean; error?: string }
 export const hidden = (): string => `holdout cases are hidden from the builder; run ${skillRef('test')}`
@@ -53,7 +54,9 @@ function caseOutcomes(all: Case[], cmd: string, before?: (file: string) => void)
       before?.(f)
       const now = fs.existsSync(f) ? fs.readFileSync(f) : null
       if (!now || sha(now) !== sha(c.data)) return { id, status: 'missing' }
-      const r = spawnSync(cmd.replaceAll('{file}', shQuote(f)), { shell: true, cwd: ROOT, env, stdio: 'ignore', timeout: 300_000 })
+      const left = deadlineLeft() ?? 300_000 // inside verify's deadline: a case left unrun is missing, never passed
+      if (left <= 0) return { id, status: 'missing' }
+      const r = spawnSync(cmd.replaceAll('{file}', shQuote(f)), { shell: true, cwd: ROOT, env, stdio: 'ignore', timeout: Math.min(300_000, left) })
       if (r.status === 126 || r.status === 127 || (r.error && !r.pid)) return { id, status: 'missing' }
       return { id, status: r.status === 0 ? 'passed' : 'failed' }
     } catch { return { id, status: 'missing' } } finally { fs.rmSync(dir, { recursive: true, force: true }) }

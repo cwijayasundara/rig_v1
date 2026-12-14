@@ -5,6 +5,7 @@ import { CHANGES, BUDGET_MS, exists, out, fail, now, defaultBase, checkSlug, opt
 import { loadConfig, runChecks } from './check.ts'
 import { branchDiff, showAt } from './diffs.ts'
 import { treeStamp } from './stamp.ts'
+import { setDeadline } from './runs.ts'
 import { formatFindings } from './model.ts'
 import { activeSlug, writeVerify } from './lifecycle.ts'
 import { runHoldout, holdoutFor, sprintOf, holdoutLines, holdoutFix } from './holdout.ts'
@@ -17,6 +18,7 @@ export function cmdVerify(args: Args): void {
   const { registry: config, rules, errors } = loadConfig()
   const base = defaultBase(), ref = base ?? 'HEAD', before = treeStamp(), from = now()
   const budgetMs = Number(optString(args, 'budget-ms') ?? BUDGET_MS.ship)
+  setDeadline(Date.now() + budgetMs) // every command verify starts shares this budget; one left unrun reports timed out and blocks
   const r = runChecks({ point: 'ship', diffs: branchDiff(ref), config, rules, slugs: [slug], commands: 'full', budgetMs, before: f => showAt(ref, f) ?? '', base, ratchet: false, gates: config.gates })
   const sprint = sprintOf(slug), h = sprint === null ? null : runHoldout(sprint, config.holdout, holdoutFor(slug, sprint))
   const holdout = h && !h.none ? { passed: h.passed, total: h.total } : undefined
