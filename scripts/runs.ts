@@ -43,7 +43,7 @@ export function tailOf(text: string): string {
   return t.length > TAIL_CHARS ? t.slice(-TAIL_CHARS) : t
 }
 
-export function runCommand(cmd: string, opts: { cwd?: string; timeoutMs?: number; env?: Record<string, string>; unsetEnv?: RegExp } = {}): RunRow {
+export function runCommand(cmd: string, opts: { cwd?: string; timeoutMs?: number; env?: Record<string, string>; unsetEnv?: RegExp; text?: (full: string) => void } = {}): RunRow {
   const started = Date.now()
   const timeoutMs = opts.timeoutMs ?? 600_000
   // A declared `node --test` must really run even when sdlc itself runs inside a node test process.
@@ -56,6 +56,7 @@ export function runCommand(cmd: string, opts: { cwd?: string; timeoutMs?: number
   const r = spawnSync(process.execPath, ['-e', WRAPPER, cmd, String(timeoutMs), SHELL], { cwd: opts.cwd ?? ROOT, env, encoding: 'utf8', timeout: timeoutMs + 5_000, maxBuffer: 64 * 1024 * 1024 })
   // stderr first: a ratchet reads the last line, so the number on stdout must come last.
   const text = `${r.stderr ?? ''}${r.stdout ?? ''}`.replace(/\r\n/g, '\n').trimEnd()
+  opts.text?.(text) // the whole output, for a caller that reads more than the tail (knownred.ts); never recorded
   const ms = Date.now() - started
   const timedOut = (r.status === TIMED_OUT && ms >= timeoutMs) || (r.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT'
   const row: RunRow = { at: now(), cmd: maskSecrets(cmd), exit: r.status ?? TIMED_OUT, ms, tail: tailOf(portable(maskSecrets(text))) }

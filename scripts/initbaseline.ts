@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { ROOT, SENSORS_JSON, BUDGET_MS, read, out, fail, sanctionWrites, skillRef } from './core.ts'
 import { runCommand } from './runs.ts'
+import { failingTests } from './knownred.ts'
 import { loadConfig } from './check.ts'
 import { updateKnownRed, activeSensors, commandFor } from './registry.ts'
 import { uncoveredTestScripts, scriptSensor, scriptCommand } from './testscripts.ts'
@@ -20,11 +21,14 @@ export function cmdBaseline(): void {
   for (const s of activeSensors(registry, 'commit', 'continuous')) {
     const cmd = commandFor(s, null)
     if (!cmd) continue
-    const r = runCommand(cmd, { timeoutMs: BUDGET_MS.commit })
+    let text = ''
+    const r = runCommand(cmd, { timeoutMs: BUDGET_MS.commit, text: t => { text = t } })
     // A timed-out command blocks even when known red (check.ts), so listing it there would hide nothing: report it instead.
     if (r.timedOut) { rows.push(`${s.id}: timed out after ${r.ms} ms: make it faster; knownRed cannot cover a timeout`); continue }
-    if (r.exit !== 0) red.push(s.id)
-    rows.push(`${s.id}: ${r.exit === 0 ? 'pass' : `fail (exit ${r.exit}) → knownRed`} in ${r.ms} ms`)
+    // A sensor whose pack gives a `failed` pattern is known red per test, so a new failure in the same suite still blocks (knownred.ts).
+    const tests = r.exit !== 0 ? failingTests(text, s.failed ?? '') : []
+    if (r.exit !== 0) red.push(...(tests.length ? tests.map(t => `${s.id}:${t}`) : [s.id]))
+    rows.push(`${s.id}: ${r.exit === 0 ? 'pass' : `fail (exit ${r.exit}) → knownRed${tests.length ? ` by test (${tests.length})` : ''}`} in ${r.ms} ms`)
   }
   // A test script no sensor runs is a rule nothing checks, and a rig-on session runs only edit and turn sensors: baseline registers
   // each one itself, at turn when its run finished fast, else at ci (ship runs it). A fast one that failed goes into knownRed.
