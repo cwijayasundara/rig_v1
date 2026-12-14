@@ -13,12 +13,13 @@ const AC_ID = /^AC-(\d+)\.(\d+)$/
 // count when it, or an annotation line directly above it (a skip decorator or annotation), carries a skip/disable marker.
 // Not caught: a skip inside the test body (Go t.Skip) and a runner that executes nothing; the unit sensor reports the latter.
 const skipped = (l: string): boolean => TAMPER_PATTERNS.some(p => p.re.test(l))
-export function namingText(source: string): string {
+// keep: the 1-based lines that may count (the lines a branch adds, for a change's behaviours in check.ts); all of them by default.
+export function namingText(source: string, keep: (n: number) => boolean = () => true): string {
   let annotatedSkip = false // a skip marker on an annotation line directly above
-  return source.split('\n').filter(l => {
+  return source.split('\n').filter((l, i) => {
     const drop = annotatedSkip || skipped(l)
     annotatedSkip = /^\s*@/.test(l) && (annotatedSkip || skipped(l))
-    return !drop
+    return !drop && keep(i + 1)
   }).join('\n')
 }
 

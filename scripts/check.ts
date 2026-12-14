@@ -7,7 +7,7 @@ import { waiverLive, UNREQUESTABLE,
 } from './core.ts'
 import { parseRules, formatFindings, warnLines, matchesAny, isTest, isSource, ghPages, revertLabelledPrs, planFiles, type FileDiff, type Finding, type Rule } from './model.ts'
 import { withoutFixtures, testTamper, suppressions, layering, size, secretsInDiff, rulesSensor, harnessTamper, isProtected, behaviourIds, behaviourText, missingBehaviours, ranNothing, NOT_RUN_HERE } from './sensors.ts'
-import { readBaseline, snapshot, turnDiff, fileDiff, branchDiff, showAt, fileLines, stagedDiff, showStaged } from './diffs.ts'
+import { readBaseline, snapshot, turnDiff, fileDiff, branchDiff, showAt, fileLines, stagedDiff, showStaged } from './diffs.ts'; import { namingText, untestedAcs } from './actrace.ts'
 import { runCommand, recordRun, normCmd } from './runs.ts'; import { sensorCites } from './sensorcite.ts'; import { knownTests, judgeKnownRed } from './knownred.ts'
 import { proofOnBase } from './redproof.ts'
 import { activeSlug, approvalState, changeType, unapprovedBuild } from './lifecycle.ts'
@@ -173,9 +173,9 @@ function applyWaivers(findings: Finding[], slugs: string[], ci?: { base: string 
   return { findings: kept, blocks: kept.filter(f => f.severity === 'block'), warns: kept.filter(f => f.severity === 'warn'), waived: findings.length - kept.length }
 }
 
-// Only the tests this branch adds or changes can show a behaviour is covered: an old test naming B1 proves nothing new.
+// Only test lines this branch adds, outside a skipped test, show a behaviour is covered: an old test or comment naming B1 proves nothing.
 function testCorpus(config: Registry, diffs: FileDiff[]): string {
-  return diffs.filter(d => d.status !== 'D' && !d.binary && isTest(d.file, config.paths)).map(d => read(path.join(ROOT, d.file))).join('\n')
+  return diffs.filter(d => d.status !== 'D' && !d.binary && isTest(d.file, config.paths)).map(d => { const added = new Set(d.added.map(l => l.n)); return namingText(read(path.join(ROOT, d.file)), n => added.has(n)) }).join('\n')
 }
 
 // Proof against the base, recomputed (no log entry can fake it): the branch's changed tests run on top of the base code.
@@ -193,6 +193,7 @@ function shipVerdicts(slug: string, config: Registry, diffs: FileDiff[], base: s
     const what = behaviourText(spec, 'Behaviours', id)
     findings.push({ sensor: 'traceability', severity: 'block', message: `${id}${what ? ` (${what})` : ''} has no test that names it`, fix: `add a test whose name or comment says ${id} and proves it` })
   }
+  for (const m of untestedAcs(slug, config.paths)) findings.push({ sensor: 'traceability', severity: 'block', message: `${m}: no test names this acceptance criterion`, fix: 'name a test after it (test_ac_1_2_..., or the id in its title)' })
   // Red for new behaviour, green-on-base for a refactor, nothing extra for a chore.
   findings.push(...intentShipFindings(slug, config, diffs, budgetMs, base, planGate))
   const type = changeType(slug)
