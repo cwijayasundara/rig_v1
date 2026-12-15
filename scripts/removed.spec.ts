@@ -12,7 +12,7 @@ const gone = (...rels: string[]): void => { for (const r of rels) assert.ok(!fs.
 // The usage line lists every command: a removed one is not in it.
 const commands = (): string[] => /usage: sdlc\.ts <([^>]+)>/.exec(sdlc(makeRepo(), []).stderr)?.[1]?.split('|') ?? []
 
-const SKILLS = ['app', 'approve', 'arch', 'autonomy', 'build', 'chart', 'init', 'learn', 'plan', 'pr', 'rule', 'start', 'test', 'testplan', 'upgrade', 'waive', 'wiki']
+const SKILLS = ['app', 'approve', 'arch', 'autonomy', 'build', 'chart', 'init', 'learn', 'plan', 'pr', 'roadmap', 'rule', 'start', 'test', 'testplan', 'upgrade', 'waive', 'wiki']
 
 test('4a: the rig-brain plugin is gone', () => {
   gone('brain', 'scripts/brainsource.ts')
@@ -49,7 +49,7 @@ test('4a: a retired hook name from an old vendored settings file exits quietly',
 })
 
 test('4a: the plugin ships human-only approve and waive skills that run sdlc with SDLC_HUMAN=1', () => {
-  for (const [cmd, hint] of [['approve', '<slug | chart-N | arch | app <name>>'], ['waive', '<sensor-or-command-id> <file|*> <reason> [--days N] | chart-<N> <finding number> <reason>']] as const) {
+  for (const [cmd, hint] of [['approve', '<slug | chart-N | roadmap | arch | app <name>>'], ['waive', '<sensor-or-command-id> <file|*> <reason> [--days N] | chart-<N> <finding number> <reason>']] as const) {
     const text = read(`skills/${cmd}/SKILL.md`)
     assert.match(text, /^disable-model-invocation: true$/m)
     assert.ok(text.includes(`argument-hint: ${hint}\n`), `${cmd} argument-hint`)

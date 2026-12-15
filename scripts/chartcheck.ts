@@ -126,6 +126,8 @@ const LINE_SLACK = 3
 
 // Markup and spacing never decide whether a quote matches: emphasis, backticks, curly quotes, spaces around table pipes and the
 // "(answered at chart)" marker are dropped on both sides.
+// A name that is the agent, not a person: a deferral it "decided" is no one's decision (spec 2026-12-15-roadmap-design).
+export const AGENT_NAME = /^(?:the\s+)?(?:agent|ai|claude|model|assistant|rig|llm|me|i|you|nobody|none|n\/a|unknown|tbd|tba)\b/i
 export const normalise = (s: string): string => s.replace(/[\u201c\u201d]/g, '"').replace(/[\u2018\u2019]/g, "'").replace(/\*\*|__|[*`]/g, '')
   .replace(/\((?:answered|default|decided) at chart\)/gi, '').replace(/\s*\((?:confirmed|proposed) at chart(?: by [^)]*)?\)/gi, '').replace(/\s*\(out of scope:[^)]*\)/gi, '').replace(/\s*\|\s*/g, ' | ').replace(/\s+/g, ' ').trim()
 
@@ -213,6 +215,7 @@ export function ledgerProblems(i: { prd: string; ledger: string | null; intents:
     if (!q || !near.length) add('ledger-misquote', r.id, `${r.id} quotes "${r.quote}", which is not in prd.md word for word`)
     else if (!near.some(u => Math.abs(u.line - r.line) <= LINE_SLACK || (r.line >= u.line && r.line <= u.end))) add('ledger-misquote', r.id, `${r.id} says prd.md:${r.line}, but the quote is at line ${near.map(u => u.line).join(', ')}`)
     if (r.kind === 'context' && !r.reason) add('ledger-reason', r.id, `${r.id} is context: add " — <why a test could not assert it>"`)
+    if (r.kind === 'out-of-scope' && r.by && AGENT_NAME.test(r.by)) add('deferral-unbacked', r.id, `${r.id} is deferred by "${r.by}", which is not a person: a deferral is a person's decision (a roadmap row, or their answer in this run); never defer a rule yourself; a BRD too big for one chart goes through the roadmap step first`)
     if (r.kind === 'out-of-scope' && (!r.reason || !r.by)) add('ledger-reason', r.id, `${r.id} is out of scope: it needs "decided by <who>" in its kind and " — <reason>"`)
   }
   const quotes = rows.map(r => normalise(r.quote))

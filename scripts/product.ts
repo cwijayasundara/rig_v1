@@ -6,6 +6,7 @@ import path from 'node:path'
 import { ROOT, SDLC, exists, read } from './core.ts'
 
 export const PRODUCT = path.join(SDLC, 'product')
+export const roadmapDir = path.join(PRODUCT, 'roadmap') // the programme roadmap (spec 2026-12-15-roadmap-design): source.md, roadmap.md, approval.json, slices/
 export const ARCH_REL = '.rig/product/architecture.md'
 export const archPath = path.join(PRODUCT, 'architecture.md')
 const SPRINTS = path.join(PRODUCT, 'sprints')
