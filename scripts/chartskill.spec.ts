@@ -455,3 +455,13 @@ test('chart skill: a review finding that only asks for a marker on a prd.md line
   assert.match(sk, /Never edit the PRD to make a finding go away, here or in step 5 \(step 5's marker rule aside\)/)
   assert.match(sk, /only a person's answer or a missing marker \(step 5\) changes prd\.md/)
 })
+
+// A live run charted "the first slice this repo can build alone" of a 180-requirement BRD and deferred every other rule as out of scope on its own authority (2026-12-15).
+test('chart skill: the agent never defers a rule; a PRD too big for one chart goes through roadmap mode, which has no size limit', () => {
+  assert.match(skill, /Never defer a rule yourself/)
+  assert.match(skill, /deferral-unbacked/)
+  assert.match(skill, /\*\*Roadmap mode\*\*/)
+  assert.match(skill, /there is no size limit/)
+  assert.match(skill, /you never decide a deferral/)
+  assert.ok(!fs.existsSync(path.resolve(import.meta.dirname, '../skills/roadmap')), 'roadmap is a mode of chart, not a skill')
+})

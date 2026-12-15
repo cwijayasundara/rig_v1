@@ -29,7 +29,7 @@ import { cmdSync } from './sync.ts'
 import { cmdWiki } from './wiki.ts'; import { cmdDream } from './dream.ts'
 import { cmdLearn } from './learn.ts'
 import { cmdReport, cmdProblem } from './report.ts'
-import { cmdArch, layerState, layerStateText } from './arch.ts'
+import { cmdArch, layerState, layerStateText } from './arch.ts'; import { cmdRoadmap, approveRoadmap } from './roadmap.ts'
 import { cmdQueue, conflictsFor } from './queue.ts'
 import { intentScope } from './scope.ts'
 import { prdFormatProblems, prdDecisionProblems, prdLedger, conversionProblems } from './prdformat.ts'
@@ -200,7 +200,7 @@ function cmdApprove(args: Args): void {
   const given = words(args)[0] // a second word (the old stage name) is ignored
   if (!given && args.opt.ask) return out(approveTarget())
   const chart = CHART_RE.exec(given ?? '')?.[1]
-  if (chart) return approveChart(Number(chart), args)
+  if (chart) return approveChart(Number(chart), args); if (given === 'roadmap' && !exists(changeDir('roadmap'))) return approveRoadmap(args)
   if ((given === 'arch' || given === 'app') && !exists(changeDir(given))) return (given === 'arch' ? cmdArch : cmdApp)({ pos: ['approve', ...words(args).slice(1)], opt: args.opt }) // same door for layers and journeys
   const prd = PRD_RE.exec(given ?? '')?.[1]
   if (prd) fail(`there is no separate PRD approval: ${skillRef('approve')} chart-${prd} covers prd.md, source.md and conversion.md with the rest of the chart. Run ${skillRef('chart')} ${prd} to its end, then approve chart-${prd}`)
@@ -446,7 +446,7 @@ const COMMANDS: Record<string, (args: Args) => void> = {
   activate: cmdActivate,
   status: cmdStatus,
   approve: cmdApprove,
-  chart: cmdChart,
+  chart: cmdChart, roadmap: cmdRoadmap,
   prd: cmdPrd,
   ready: cmdReady,
   'start-brief': () => cmdStartBrief(),
