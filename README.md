@@ -26,7 +26,7 @@ Where you are decides the next command. Everything after `/rig:init` is a file i
 | In a repo with no `.rig/` | `/rig:init` (an empty repo: `/rig:init greenfield "<stack and goal>"`) | `/rig:start "<task>"` |
 | Starting one change | `/rig:start "<task>"`, or `/rig:start <intent file>` for a charted intent | `/rig:plan` |
 | Holding a plan | nothing: it carries on (with `gates.plan: true`, review `spec.md` and `plan.md`, then **you** run `/rig:approve <slug>`) | `/rig:build` (it continues into `/rig:test` and `/rig:pr`) |
-| Planning a large BRD across sprints and services | `/rig:roadmap <BRD>`, then **you** run `/rig:approve roadmap` | `sdlc.ts roadmap slice <unit> <N>` writes a unit's sprint for `/rig:chart` |
+| Planning a large BRD across sprints and services | `/rig:chart <BRD> --roadmap`, then **you** run `/rig:approve roadmap` | `sdlc.ts roadmap slice <unit> <N>` writes a unit's sprint for `/rig:chart` |
 | Planning a sprint from a PRD | `/rig:chart <N>`, then **you** run `/rig:approve chart-<N>` | `sdlc.ts ready` lists the intents to start |
 | Setting up the guards | `/rig:arch`, then **you** run `/rig:approve arch`; `/rig:app`, then **you** run `/rig:approve app <name>` | `/rig:start` |
 | Blocked by a sensor you disagree with | **you** run `/rig:waive <sensor> <file|*> <reason>` | continue |
@@ -201,7 +201,7 @@ These are the principles, and [DESIGN.md](DESIGN.md) §2 gives the reason for ea
  ┌────────────────────────────────────────────────────────────────────────┐
  │ YOU            /rig:start  /rig:approve  /rig:waive                    │  intent, approval
  ├────────────────────────────────────────────────────────────────────────┤
- │ SKILLS (18)    start plan build test pr · chart roadmap testplan · wiki learn  │  the stages: prompts
+ │ SKILLS (17)    start plan build test pr · chart testplan · wiki learn  │  the stages: prompts
  │                rule init upgrade app arch autonomy                     │
  │                approve waive (human only)                              │
  ├────────────────────────────────────────────────────────────────────────┤
@@ -485,7 +485,7 @@ Long builds belong in a Claude Code cloud session (claude.ai/code or `claude --c
 
 | Part | Role |
 |---|---|
-| `skills/` (18) | The stages, run by the main thread (Sonnet). Only `/rig:init` and `/rig:learn` pin a model (Sonnet), because a model switch re-reads the whole conversation uncached. |
+| `skills/` (17) | The stages, run by the main thread (Sonnet). Only `/rig:init` and `/rig:learn` pin a model (Sonnet), because a model switch re-reads the whole conversation uncached. |
 | `templates/architect-guide.md` | What the chart session follows when it writes a sprint's intents, architecture and ADRs itself (no architect agent since 2026-12-12). |
 | `agents/evaluator.md` | Opus. Reviews each sprint chart in `/rig:chart`; a change's diff goes to the clean-context reviewer in `/rig:pr`. |
 | `hooks/hooks.json` | Session start, prompt submit, post-edit and Stop guardrails, plus model recording. None runs on Bash, and all of them hold in `-p`. |

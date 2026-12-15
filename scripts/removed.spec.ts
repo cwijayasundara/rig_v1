@@ -12,7 +12,7 @@ const gone = (...rels: string[]): void => { for (const r of rels) assert.ok(!fs.
 // The usage line lists every command: a removed one is not in it.
 const commands = (): string[] => /usage: sdlc\.ts <([^>]+)>/.exec(sdlc(makeRepo(), []).stderr)?.[1]?.split('|') ?? []
 
-const SKILLS = ['app', 'approve', 'arch', 'autonomy', 'build', 'chart', 'init', 'learn', 'plan', 'pr', 'roadmap', 'rule', 'start', 'test', 'testplan', 'upgrade', 'waive', 'wiki']
+const SKILLS = ['app', 'approve', 'arch', 'autonomy', 'build', 'chart', 'init', 'learn', 'plan', 'pr', 'rule', 'start', 'test', 'testplan', 'upgrade', 'waive', 'wiki']
 
 test('4a: the rig-brain plugin is gone', () => {
   gone('brain', 'scripts/brainsource.ts')

@@ -97,7 +97,7 @@ const blocks = (dir: string): ChartFinding[] => roadmapProblems({ source: read(p
 const show = (fs: ChartFinding[]): string => fs.map(f => `${f.severity === 'block' ? 'BLOCK' : 'report'} ${f.rule} ${f.where}: ${f.message}`).join('\n')
 
 export function approveRoadmap(args: Args, dir: string = roadmapDir): void {
-  if (!exists(path.join(dir, 'roadmap.md'))) fail(`there is no roadmap: run ${skillRef('roadmap')} <BRD path> first`)
+  if (!exists(path.join(dir, 'roadmap.md'))) fail(`there is no roadmap: run ${skillRef('chart')} <BRD path> --roadmap first`)
   const hard = blocks(dir).filter(f => f.severity === 'block')
   if (hard.length) fail(`roadmap.md cannot be approved yet:\n${show(hard)}`)
   const by = ownerOrFail(args, 'approvals')
