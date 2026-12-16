@@ -59,11 +59,11 @@ export function scoreChart(key, findings, intents, ledger = [], conversion = nul
 
 export function renderChartTable(rows) {
   const ruled = rows.some(r => r.rulesQuoted !== undefined)
-  const head = `| arm | runs | recall | invented | size ok | deps valid | design | failure |${ruled ? ' rules quoted | rules cited | kept in PRD | kept in intents |' : ''} USD (mean) |\n|---|---|---|---|---|---|---|---|${ruled ? '---|---|---|---|' : ''}---|`
+  const head = `| arm | runs | recall | invented | size ok | deps valid | design | failure | most behaviours in an intent |${ruled ? ' rules quoted | rules cited | kept in PRD | kept in intents |' : ''} USD (mean) |\n|---|---|---|---|---|---|---|---|---|${ruled ? '---|---|---|---|' : ''}---|`
   const arms = [...new Set(rows.map(r => r.arm))]
   return [head, ...arms.map(a => {
     const rs = rows.filter(r => r.arm === a)
-    return `| ${a} | ${rs.length} | ${mean(rs.map(r => r.recall))} | ${mean(rs.map(r => r.inventedIntentRate))} | ${mean(rs.map(r => r.sizeCompliance))} | ${rs.filter(r => r.dependenciesValid).length}/${rs.length} | ${mean(rs.map(r => r.designCoverage))} | ${mean(rs.map(r => r.failureCoverage))} |${ruled ? ` ${mean(rs.map(r => r.rulesQuoted ?? 0))} | ${mean(rs.map(r => r.rulesCited ?? 0))} | ${mean(rs.map(r => r.constraintsKept ?? 0))} |` : ''} $${mean(rs.map(r => r.usd)).toFixed(2)} |`
+    return `| ${a} | ${rs.length} | ${mean(rs.map(r => r.recall))} | ${mean(rs.map(r => r.inventedIntentRate))} | ${mean(rs.map(r => r.sizeCompliance))} | ${rs.filter(r => r.dependenciesValid).length}/${rs.length} | ${mean(rs.map(r => r.designCoverage))} | ${mean(rs.map(r => r.failureCoverage))} | ${Math.max(...rs.map(r => r.maxBehaviours ?? 0))} |${ruled ? ` ${mean(rs.map(r => r.rulesQuoted ?? 0))} | ${mean(rs.map(r => r.rulesCited ?? 0))} | ${mean(rs.map(r => r.constraintsKept ?? 0))} | ${mean(rs.map(r => r.constraintsInIntents ?? 0))} |` : ''} $${mean(rs.map(r => r.usd)).toFixed(2)} |`
   })].join('\n')
 }
 
@@ -102,7 +102,7 @@ export async function runChartOne(arm, n, { dry, out, capRunUsd, key = KEY }) {
   }
   const t = sessions ? totals(sessions.sessions) : { costUsd: 0, inputTokens: 0, outputTokens: 0 }
   return {
-    ...row, ...scoreChart(key, findings, intents, ledger, conversion), intents: intents.length, blocking: findings.filter(f => f.severity === 'block').length,
+    ...row, ...scoreChart(key, findings, intents, ledger, conversion), intents: intents.length, maxBehaviours: Math.max(0, ...intents.map(i => i.behaviours.length)), blocking: findings.filter(f => f.severity === 'block').length,
     inputTokens: t.inputTokens, outputTokens: t.outputTokens, usd: Number(t.costUsd.toFixed(4)), minutes: Number(((Date.now() - t0) / 60_000).toFixed(2)),
   }
 }
