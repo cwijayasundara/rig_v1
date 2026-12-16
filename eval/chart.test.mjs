@@ -44,7 +44,10 @@ test('no intents at all scores zero compliance and zero recall, never NaN', () =
 test('the table has a row per arm with the means', () => {
   const rows = [{ arm: 'architect-opus', recall: 1, inventedIntentRate: 0, sizeCompliance: 1, dependenciesValid: true, designCoverage: 1, failureCoverage: 1, usd: 1 }, { arm: 'architect-opus', recall: 0.5, inventedIntentRate: 0.5, sizeCompliance: 1, dependenciesValid: false, designCoverage: 0, failureCoverage: 0.5, usd: 3 }]
   const table = renderChartTable(rows)
-  assert.match(table, /\| architect-opus \| 2 \| 0\.75 \| 0\.25 \| 1 \| 1\/2 \| 0\.5 \| 0\.75 \| \$2\.00 \|/)
+  assert.match(table, /\| architect-opus \| 2 \| 0\.75 \| 0\.25 \| 1 \| 1\/2 \| 0\.5 \| 0\.75 \| 0 \| \$2\.00 \|/)
+  const ruled = renderChartTable([{ ...rows[0], maxBehaviours: 54, rulesQuoted: 1, rulesCited: 1, constraintsKept: 1, constraintsInIntents: 0.5 }]).split('\n')
+  assert.equal(new Set(ruled.map(l => l.split('|').length)).size, 1, 'a value under every heading')
+  assert.match(ruled[2], /\| 54 \| 1 \| 1 \| 1 \| 0\.5 \| \$1\.00 \|$/)
 })
 
 test('a dry run replays the known-good chart at $0 and scores it perfectly', async () => {

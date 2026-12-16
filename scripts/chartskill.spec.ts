@@ -471,6 +471,7 @@ test('chart skill: the agent never defers a rule or splits a document; any size 
 })
 
 test('tier L: parts are committed and resumed, reviewed one launch each, then the seams; the evaluator knows both briefs', () => {
+  assert.match(skill, /A part is a batch of your work, never an intent/) // 2026-12-16 eval: 180 rules became four intents, part-1-rules to part-4-rules, of up to 54 behaviours
   assert.match(skill, /A rerun keeps what exists and continues at the first unfinished part/)
   assert.match(skill, /never shorten, merge or drop a requirement to finish sooner/)
   assert.match(skill, /\*\*Tier L:\*\* one launch per part[^\n]*"review the seams of sprint <N>"/)
