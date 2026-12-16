@@ -100,7 +100,7 @@ test('chart goal lists every output of the chart, fails with NOT MET while one i
   const line = sdlc(repo, ['chart', 'goal', '1', '--print', '--prd', 'docs/prd/sprint-1/prd.md']).stdout.trim()
   assert.match(line, /^\/goal Chart sprint 1 with rig: invoke the rig:chart skill with the arguments "1 @docs\/prd\/sprint-1\/prd\.md"/)
   assert.match(line, /sdlc\.ts chart goal 1`, run after your last change, is shown in this conversation and its last line is "chart-1 goal: MET"/)
-  assert.match(line, /never run \/rig:approve[^\n]*or after 60 turns\.$/)
+  assert.match(line, /never run \/rig:approve[^\n]*or after 60 turns in which no new line passed and no part was committed\.$/)
   assert.ok(line.length <= 4000 && !line.includes('\n'), 'one line, within the /goal limit of 4,000 characters')
   assert.equal(sdlc(repo, ['chart', 'goal', 'x']).code, 1)
 })

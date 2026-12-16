@@ -1,5 +1,5 @@
 // The chart-quality eval (outer-loop spec 2026-10-17 §10): can the architect turn a PRD into a chart that traces to it?
-// node eval/chart.mjs [--key sprint-a|sprint-b] [--arms architect-opus,architect-sonnet] [--runs 3] [--cap-run 3] [--out DIR] [--results FILE] [--dry]
+// node eval/chart.mjs [--key sprint-a|sprint-b|large [--rules 180]] [--arms architect-opus,architect-sonnet,architect-haiku] [--runs 3] [--cap-run 3] [--out DIR] [--results FILE] [--dry]
 // Live runs cost money and are started by a person; --dry replays the known-good chart at $0 and never writes under eval/results.
 import fs from 'node:fs'
 import os from 'node:os'
@@ -13,14 +13,17 @@ import { MODELS } from './arms.mjs'
 import { EVAL_ALLOW, resultsAllowed, arg, mean } from './lib/cli.mjs'
 import { parseIntent, parseLedger, normalise } from '../scripts/chartcheck.ts'
 import { parseMap, prdCriteria } from '../scripts/prdformat.ts'
+import { largePrd } from './lib/largeprd.mjs'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
 // An answer key under fixtures/chart/: sprint-a (the default, with a known-good chart for --dry) or sprint-b (rules stated in prose).
-const loadKey = (name = 'sprint-a') => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, `fixtures/chart/${name}.json`), 'utf8'))
+const loadKey = (name = 'sprint-a') => name === 'large' ? largePrd(Number(arg('rules', 180))) : JSON.parse(fs.readFileSync(path.join(import.meta.dirname, `fixtures/chart/${name}.json`), 'utf8'))
 const KEY = loadKey()
 export const CHART_ARMS = [
   { id: 'architect-opus', model: MODELS.opus, rig: true, policy: 'continuous' },
   { id: 'architect-sonnet', model: MODELS.sonnet, rig: true, policy: 'continuous' },
+  // The cheap first pass on a large BRD: run only when named, so the default comparison stays Opus against Sonnet.
+  { id: 'architect-haiku', model: MODELS.haiku, rig: true, policy: 'continuous' },
 ]
 
 const share = (n, of) => (of ? n / of : 0)
@@ -35,14 +38,14 @@ export function scoreChart(key, findings, intents, ledger = [], conversion = nul
   const rules = conversion ? key.rules?.map(k => {
     const row = conversion.map.find(m => normalise(m.quote).includes(normalise(k.quote)) || normalise(k.quote).includes(normalise(m.quote)))
     const became = conversion.criteria.filter(c => row?.ids.includes(c.id))
-    const cited = intents.flatMap(i => i.behaviours).some(b => (b.rules ?? []).some(id => row?.ids.includes(id)))
-    return { quoted: Boolean(row), cited, kept: became.length > 0 && k.mustKeep.every(re => became.some(c => new RegExp(re, 'i').test(c.text))) }
+    const citing = intents.flatMap(i => i.behaviours).filter(b => (b.rules ?? []).some(id => row?.ids.includes(id)))
+    return { quoted: Boolean(row), cited: citing.length > 0, inIntents: k.mustKeep.every(re => citing.some(b => new RegExp(re, 'i').test(b.text))), kept: became.length > 0 && k.mustKeep.every(re => became.some(c => new RegExp(re, 'i').test(c.text))) }
   }) : key.rules?.map(k => {
     const row = ledger.find(l => normalise(l.quote).includes(normalise(k.quote)))
     const citing = row ? intents.flatMap(i => i.behaviours).filter(b => (b.rules ?? []).some(id => id === row.id || id === row.alias)) : []
     return { quoted: Boolean(row), cited: citing.length > 0, kept: k.mustKeep.every(re => citing.some(b => new RegExp(re, 'i').test(b.text))) }
   })
-  const ruleScores = rules ? { rulesQuoted: share(rules.filter(x => x.quoted).length, rules.length), rulesCited: share(rules.filter(x => x.cited).length, rules.length), constraintsKept: share(rules.filter(x => x.kept).length, rules.length) } : {}
+  const ruleScores = rules ? { rulesQuoted: share(rules.filter(x => x.quoted).length, rules.length), rulesCited: share(rules.filter(x => x.cited).length, rules.length), constraintsKept: share(rules.filter(x => x.kept).length, rules.length), constraintsInIntents: share(rules.filter(x => x.inIntents ?? x.kept).length, rules.length), lost: key.rules.filter((_, j) => !(rules[j].quoted && rules[j].cited && rules[j].kept && (rules[j].inIntents ?? true))).map(k => k.quote) } : {}
   return {
     ...ruleScores,
     recall: share(key.requirements.filter(r => cited.has(r)).length, key.requirements.length),
@@ -56,7 +59,7 @@ export function scoreChart(key, findings, intents, ledger = [], conversion = nul
 
 export function renderChartTable(rows) {
   const ruled = rows.some(r => r.rulesQuoted !== undefined)
-  const head = `| arm | runs | recall | invented | size ok | deps valid | design | failure |${ruled ? ' rules quoted | rules cited | kept |' : ''} USD (mean) |\n|---|---|---|---|---|---|---|---|${ruled ? '---|---|---|' : ''}---|`
+  const head = `| arm | runs | recall | invented | size ok | deps valid | design | failure |${ruled ? ' rules quoted | rules cited | kept in PRD | kept in intents |' : ''} USD (mean) |\n|---|---|---|---|---|---|---|---|${ruled ? '---|---|---|---|' : ''}---|`
   const arms = [...new Set(rows.map(r => r.arm))]
   return [head, ...arms.map(a => {
     const rs = rows.filter(r => r.arm === a)
@@ -75,7 +78,7 @@ export async function runChartOne(arm, n, { dry, out, capRunUsd, key = KEY }) {
   let conversion = null
   try {
     await setupRig(sb, arm, { dry })
-    sb.write('.rig/product/sprints/sprint-1/prd.md', fs.readFileSync(path.join(ROOT, key.prd), 'utf8'))
+    sb.write('.rig/product/sprints/sprint-1/prd.md', key.text ?? fs.readFileSync(path.join(ROOT, key.prd), 'utf8'))
     sb.commitAll('docs: sprint 1 requirements')
     if (dry) writeFixture(sb)
     else {
@@ -113,13 +116,13 @@ if (process.argv[1] === import.meta.filename) {
   const results = path.resolve(arg('results', dry ? path.join(out, 'results.jsonl') : path.join(import.meta.dirname, 'results', `${new Date().toISOString().slice(0, 10)}-chart.jsonl`)))
   const refusal = resultsAllowed(results, dry)
   if (refusal) { console.error(refusal); process.exit(2) }
-  const wanted = (arg('arms') ?? 'all').split(',')
+  const wanted = (arg('arms') ?? 'architect-opus,architect-sonnet').split(',')
   const arms = CHART_ARMS.filter(a => wanted.includes('all') || wanted.includes(a.id))
   fs.mkdirSync(path.dirname(results), { recursive: true })
   const rows = []
   for (let n = 1; n <= Number(arg('runs', 3)); n++) {
     for (const arm of arms) {
-      const row = await runChartOne(arm, n, { dry, out, capRunUsd: Number(arg('cap-run', 3)), key })
+      const row = await runChartOne(arm, n, { dry, out, capRunUsd: Number(arg('cap-run', keyName === 'large' ? 40 : 3)), key })
       rows.push(row)
       fs.appendFileSync(results, JSON.stringify(row) + '\n')
       console.log(`${arm.id} #${n}: recall ${row.recall}, invented ${row.inventedIntentRate}, size ok ${row.sizeCompliance}, design ${row.designCoverage}, failure ${row.failureCoverage}, $${row.usd}${row.error ? ` (${row.error})` : ''}`)

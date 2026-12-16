@@ -39,6 +39,9 @@ The brief says "check the conversion for sprint N". Read `sprints/sprint-N/sourc
 - **ledger**: a sentence mapped to `context` that a test could assert
 - **missed-topic**: in `coverage.md`, a `covered` row whose quote is not about its topic, or an `open` or `n/a` row for a topic `source.md` does cover (quote the sentence)
 
+## Part mode
+On tier L the brief adds "part <k>: <ids>". Review only those ids: their `prd.md` lines and ledger rows (`rg` the ids; do not read the other parts), the intents and cases that cite them, and in conversion mode their `source.md` lines, plus the `context` rows between those lines. The 30-line limit is per part; with more findings than fit, keep the most severe and end with `more: <count>`. The brief "review the seams of sprint N" comes last: read the design doc, `architecture.md`, `implementation-plan.md` and only the frontmatter, `## Interfaces` and `## Behaviours` of the intents, and report only what no single part shows: duplication, contradicting names, values or contracts, and sequence.
+
 ## Confirm mode
 On tier S the caller runs it only when a round fixed a `critical` finding. The brief says "confirm the fixes for sprint N" and gives finding lines marked `→ fixed`. For each, reread only the files it cites and the ledger rows it names, and answer one line per finding, in order: `<n>. confirmed` when the problem is gone and the fix contradicts no other behaviour of the intent, or `<n>. reopened: <why>` naming what still says it. A fix that bans a construct the intent's other behaviours need is reopened: a structural check bans named imports and calls, never a construct. Raise nothing new.
 

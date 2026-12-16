@@ -13,7 +13,7 @@ export type Roadmap = { units: Map<string, { where: string; scope: string }>; ro
 
 const ROW = /^\s*[-*]\s+(R-\d+|context)\s+source\.md:(\d+)\s+"(.*?)"(?=\s+(?:unit=|deferred:|external:|[—–-]))\s+(.*)$/
 const UNIT = /^\s*[-*]\s+([a-z0-9][\w.-]*)\s*:\s*(.+?)\s+[—–-]+\s+(.+)$/
-const SLICE_REPORT = 40 // rows in one unit's sprint above which a person is told the slice may be too big to chart in one sitting
+const SLICE_REPORT = 40 // rows in one unit's sprint above which a person is told its chart will be worked in parts
 
 export function parseRoadmap(text: string): Roadmap {
   const r: Roadmap = { units: new Map(), rows: [], bad: [] }
@@ -73,7 +73,7 @@ export function roadmapProblems(i: { source: string; roadmap: string }): ChartFi
       else if (dep.kind === 'planned' && dep.sprint !== null && dep.sprint > r.sprint) add('roadmap-depends-later', r.id, `${r.id} (sprint ${r.sprint}) depends on ${d}, planned for the later sprint ${dep.sprint}`, 'report')
     }
   }
-  for (const [k, n] of perSlice) if (n > SLICE_REPORT) add('roadmap-slice-large', k, `${k} has ${n} requirements: consider splitting it across sprints so one chart is reviewable in one sitting`, 'report')
+  for (const [k, n] of perSlice) if (n > SLICE_REPORT) add('roadmap-slice-large', k, `${k} has ${n} requirements: its chart is worked and reviewed in parts`, 'report')
   return found
 }
 

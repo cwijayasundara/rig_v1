@@ -457,11 +457,22 @@ test('chart skill: a review finding that only asks for a marker on a prd.md line
 })
 
 // A live run charted "the first slice this repo can build alone" of a 180-requirement BRD and deferred every other rule as out of scope on its own authority (2026-12-15).
-test('chart skill: the agent never defers a rule; a PRD too big for one chart goes through roadmap mode, which has no size limit', () => {
+// 2026-12-16: a BRD meant as one sprint was planned as nine, because the skill let the agent call it "too big to review as one chart".
+test('chart skill: the agent never defers a rule or splits a document; any size is one sprint worked in parts; roadmap mode only when asked', () => {
   assert.match(skill, /Never defer a rule yourself/)
   assert.match(skill, /deferral-unbacked/)
-  assert.match(skill, /\*\*Roadmap mode\*\*/)
+  assert.match(skill, /The document given is the sprint, whole, whatever its size\*\*: never split it into sprints/)
+  assert.match(skill, /\*\*Roadmap mode\*\* \(only when the person typed `--roadmap`, never your choice/)
+  assert.doesNotMatch(skill, /too big|in one sitting/, 'no wording lets the agent judge a size')
   assert.match(skill, /there is no size limit/)
   assert.match(skill, /you never decide a deferral/)
+  assert.match(skill, /the number of sprints is the one the person or the document gives/)
   assert.ok(!fs.existsSync(path.resolve(import.meta.dirname, '../skills/roadmap')), 'roadmap is a mode of chart, not a skill')
+})
+
+test('tier L: parts are committed and resumed, reviewed one launch each, then the seams; the evaluator knows both briefs', () => {
+  assert.match(skill, /A rerun keeps what exists and continues at the first unfinished part/)
+  assert.match(skill, /never shorten, merge or drop a requirement to finish sooner/)
+  assert.match(skill, /\*\*Tier L:\*\* one launch per part[^\n]*"review the seams of sprint <N>"/)
+  assert.match(evaluator, /## Part mode\n[^\n]*"part <k>: <ids>"[^\n]*"review the seams of sprint N"/)
 })
