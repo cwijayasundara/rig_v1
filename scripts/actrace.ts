@@ -7,7 +7,6 @@ import { intentOf } from './chart.ts'
 import { TAMPER_PATTERNS } from './sensors.ts'
 
 const AC_RE = /\bAC-\d+\.\d+\b/g
-const AC_ID = /^AC-(\d+)\.(\d+)$/
 
 // "Named" is not "ran" (code-modernization JPetStore: skipped tests were counted as covering rules). A line naming an AC does not
 // count when it, or an annotation line directly above it (a skip decorator or annotation), carries a skip/disable marker.
@@ -23,15 +22,20 @@ export function namingText(source: string, keep: (n: number) => boolean = () => 
   }).join('\n')
 }
 
+// The test files naming a requirement id (AC-1.2 or ac_1_2, DR-3 or dr_3, any case). Every test file is read once.
+// Bounded on both sides, so ac_1_10 or AC-1.20 never counts as a test of AC-1.1 or AC-1.2.
+export function testsNaming(paths: Paths): (id: string) => string[] {
+  const files = [...new Set([...(git(['ls-files']) ?? '').split('\n'), ...(git(['ls-files', '--others', '--exclude-standard']) ?? '').split('\n')])].filter(f => f && isTest(f, paths))
+  const texts = files.map(f => { try { return { f, text: namingText(read(`${ROOT}/${f}`)).toLowerCase() } } catch { return { f, text: '' } } })
+  return id => { const re = new RegExp(`(?<![a-z0-9.])${id.toLowerCase().replace('-', '[-_]').replace('.', '[._]')}(?![\\d.])`); return texts.filter(t => re.test(t.text)).map(t => t.f) }
+}
+
 // Each "B<n> AC-x.y" cited by the intent's behaviours that no test file names (as AC-x.y or ac_x_y, any case).
 export function untestedAcs(slug: string, paths: Paths): string[] {
   const intent = intentOf(slug)
   if (!intent || !paths.tests.length) return []
   const cited = intent.behaviours.flatMap(b => [...new Set(`${b.rules.join(' ')} ${b.text}`.match(AC_RE) ?? [])].map(ac => ({ b: b.id, ac })))
   if (!cited.length) return []
-  const files = [...new Set([...(git(['ls-files']) ?? '').split('\n'), ...(git(['ls-files', '--others', '--exclude-standard']) ?? '').split('\n')])].filter(f => f && isTest(f, paths))
-  const text = files.map(f => { try { return namingText(read(`${ROOT}/${f}`)) } catch { return '' } }).join('\n').toLowerCase()
-  // Bounded on both sides, so ac_1_10 or AC-1.20 never counts as a test of AC-1.1 or AC-1.2.
-  const named = (ac: string): boolean => { const m = AC_ID.exec(ac); return new RegExp(`(?<![a-z0-9.])ac[-_]${m?.[1]}[._]${m?.[2]}(?![\\d.])`).test(text) }
-  return cited.filter(({ ac }) => !named(ac)).map(({ b, ac }) => `${b} ${ac}`)
+  const naming = testsNaming(paths)
+  return cited.filter(({ ac }) => !naming(ac).length).map(({ b, ac }) => `${b} ${ac}`)
 }

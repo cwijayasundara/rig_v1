@@ -292,9 +292,25 @@ function chartSize(n: number, floor: ChartTier = 'S'): { tier: ChartTier; fr: nu
   const tier = (['S', 'M', 'L'] as const)[Math.max(['S', 'M', 'L'].indexOf(computed), ['S', 'M', 'L'].indexOf(floor))]!
   return { tier, fr, rows, why }
 }
+// Tier L is worked and reviewed in parts: whole FRs packed, in ledger order, to about PART_ROWS rows, so a PRD of any size only adds parts.
+const PART_ROWS = 40
+export function chartParts(ledger: { id: string; kind: string }[]): { ids: string[]; rows: number }[] {
+  const groups = new Map<string, number>()
+  for (const r of ledger) {
+    if (r.kind === 'context' || r.kind === 'out-of-scope') continue
+    const ac = /^AC-(\d+)\./.exec(r.id), key = ac ? `FR-${ac[1]}` : /^N?FR-\d+/.exec(r.id)?.[0] ?? r.id
+    groups.set(key, (groups.get(key) ?? 0) + 1)
+  }
+  const parts: { ids: string[]; rows: number }[] = []
+  for (const [id, rows] of groups) {
+    const last = parts.at(-1)
+    if (last && last.rows + rows <= PART_ROWS) { last.ids.push(id); last.rows += rows } else parts.push({ ids: [id], rows })
+  }
+  return parts
+}
 export function chartSizeText(n: number, tier: unknown): string {
   const floor = tier === 'M' || tier === 'L' ? tier : 'S', s = chartSize(n, floor)
-  return `tier ${s.tier}: ${s.fr} FR(s), ${s.rows} client rule row(s)${s.why.length ? `; above S: ${s.why.join(', ')}` : ''}${floor !== 'S' ? `; raised to at least ${floor} by the person` : ''}`
+  return `tier ${s.tier}: ${s.fr} FR(s), ${s.rows} client rule row(s)${s.why.length ? `; above S: ${s.why.join(', ')}` : ''}${floor !== 'S' ? `; raised to at least ${floor} by the person` : ''}${s.tier === 'L' ? `\none chart, whole, worked in parts:${chartParts(exists(ledgerPath(n)) ? parseLedger(read(ledgerPath(n))) : []).map((p, i) => `\n  part ${i + 1} (${p.rows} rows): ${p.ids.join(' ')}`).join('') || ' run prd ledger first'}` : ''}`
 }
 // On tier S a bare `→ fixed` closes a finding that is not critical (the approval page shows it); a critical one still needs the confirm pass.
 export function chartOpenFindings(n: number): ReviewFinding[] | null {

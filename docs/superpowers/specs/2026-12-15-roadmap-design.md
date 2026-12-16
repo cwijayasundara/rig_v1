@@ -1,6 +1,6 @@
 # Roadmap: planning a large BRD across sprints and units (design)
 
-Date: 2026-12-15. Status: approved; amended after build: the roadmap procedure is a mode of `/rig:chart` (`--roadmap`, step 0 of its skill), not a separate `/rig:roadmap` skill, with the same commands, files and gates. Size: a project (new skill, new script, a guard in an existing skill).
+Date: 2026-12-15. Status: approved; amended after build: the roadmap procedure is a mode of `/rig:chart` (`--roadmap`, step 0 of its skill), not a separate `/rig:roadmap` skill, with the same commands, files and gates. Size: a project (new skill, new script, a guard in an existing skill). Amended 2026-12-16: the chart never chooses roadmap mode itself; a document of any size is one sprint unless the person types `--roadmap`.
 
 ## Intent and why
 
