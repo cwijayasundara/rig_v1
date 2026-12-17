@@ -1,0 +1,12 @@
+# Corrections checked at the primary source (2026-12-16). These override the other notes.
+
+1. TDAD (arXiv 2603.17973, https://arxiv.org/html/2603.17973), results table, 100 instances, Qwen3-Coder 30B: test-level regression 6.08% vanilla, 9.94% TDD prompt only, 1.82% with the code-test map. BUT instance-level regression was 30.2%, 33.3%, 33.3%: the share of tasks with any regression did NOT fall. Patch generation rate fell from 86% to 74%; resolution 31% to 29%; catastrophic instances (all previously passing tests fail) 3, 5, 1. No significance tests; small quantised model. Read section 5 for the denominators note and Phase 2 (25 instances). Never quote the 70% without the instance-level figure. It is suggestive evidence only.
+2. Cursor: graph_tools_and_databases.md section 6 says Cursor uses an embeddings index. That is out of date. Staff posts on Cursor's forum (2026-07-21 to 07-31) say embeddings indexing was turned down in favour of a grep index (Instant Grep). Use vendor_practice.md.
+3. dev.to benchmark (Kazennov, posted 2026-12-08, opened in full): 24 questions, 252 runs, 4 repos, largest 25k graph nodes. On tokens the graph never won. On dub with Sonnet 5 accuracy was 22/24 in every arm and grep was cheaper on 11 of 12 questions (p = 0.034). Haiku structural questions on dub: 12/12 graph, 8/12 grep. Nothing above 25k nodes was tested, so it says nothing about where savings begin. Two findings for harness design: (a) in the pilot, with Claude Code's default deferred loading of MCP tool schemas, headless Haiku never called the graph in six runs; mounting a graph is not using it. (b) With duplicate handler names, graph arms traced the wrong function in 5 of 6 runs, and line numbers read from graph output were often wrong.
+4. SWE-CI (2603.03823v3) confirmed: most models have a zero-regression rate below 0.25; only two Claude Opus models exceed 0.5.
+
+Requests for the report:
+- Lead with the advice. The reader is building a harness for coding agents that turns large PRDs into many sprints of changes; breakage is anticipated, not observed.
+- Separate "find code" (navigation) from "know what a change may break" (impact and regression) from "know why code exists" (requirement trace). The evidence differs for each.
+- Say plainly what evidence does not exist. Give one recommended stack, what not to adopt, the trigger for adopting a real graph, and a small experiment that would decide it.
+- Compare the databases and tools in one table each. Keep the report under about 1,800 words plus tables.
