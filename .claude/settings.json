@@ -1,8 +1,29 @@
 {
-  "$comment": "Working on rig itself. rig is not enabled on this repo (no .rig/): superpowers skills route the work, CLAUDE.md pins the models and the one-review-per-change rule. ENABLE_STOP_REVIEW=0 stops the security-guidance plugin's per-turn Opus review; run /security-review once per PR instead. model: sonnet keeps the coordinator off Opus (CLAUDE.md); /model opus only by explicit choice.",
+  "$comment": "Working on rig itself. rig is not enabled on this repo (no .rig/): superpowers skills route the work, CLAUDE.md pins the models and the one-review-per-change rule. ENABLE_STOP_REVIEW=0 stops the security-guidance plugin's per-turn Opus review; run /security-review once per PR instead. model: sonnet keeps the coordinator off Opus (CLAUDE.md); /model opus only by explicit choice. permissions: the expensive test families ask first (a person runs them); force-push, reset --hard, clean and .env reads are denied. Rules match command text only.",
   "model": "sonnet",
   "env": {
     "ENABLE_STOP_REVIEW": "0",
     "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE": "1"
+  },
+  "permissions": {
+    "ask": [
+      "Bash(npm test*)",
+      "Bash(npm run e2e*)",
+      "Bash(npm run eval*)",
+      "Bash(npm run test:e2e*)",
+      "Bash(node tests/e2e/*)",
+      "Bash(node --disable-warning=ExperimentalWarning eval/*)",
+      "Bash(node eval/*)",
+      "Bash(git bisect run*)",
+      "Edit(/.claude/settings.json)"
+    ],
+    "deny": [
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git reset --hard*)",
+      "Bash(git clean*)",
+      "Read(.env)",
+      "Read(.env.*)"
+    ]
   }
 }
