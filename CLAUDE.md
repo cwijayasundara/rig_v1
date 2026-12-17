@@ -31,7 +31,7 @@ A subagent brief is at most 60 lines: file paths, exact line ranges to edit (`sc
 ## Verification
 
 Run only the unit specs of the changed code: `npm run test:changed` (the coordinator, once per change) or the spec files you touched.
-Docs-only changes run nothing. Quote the output of what you ran; never report a pass you did not see, and never imply `npm test`, e2e or an eval passed when only `test:changed` ran.
+Docs-only changes run nothing. A Stop hook (`.claude/hooks/on-stop.sh`) runs `test:changed` after a turn that changed files and sends you back on a failure, three tries at most; `STOP_GATE=off` skips it during the red phase of spec-first work. Quote the output of what you ran; never report a pass you did not see, and never imply `npm test`, e2e or an eval passed when only `test:changed` ran.
 
 A person starts `npm test`, every e2e (`e2e*`, `test:e2e:*`) and every eval (`eval*`), because they cost money or hours (`e2e` is live, 20 minutes;
 `test:e2e:live` up to $40 and two hours; both also need a person's judgment of the result) and `.claude/settings.json` asks before them.

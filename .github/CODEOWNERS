@@ -1,0 +1,17 @@
+# The files that decide what a change to this repo is judged by, and what ships to users as policy. Turn on
+# "Require review from Code Owners" for main to make this binding; until then it names who answers for them.
+/.github/                         @cwijayasundara
+/.claude/                         @cwijayasundara
+/CLAUDE.md                        @cwijayasundara
+/REVIEW.md                        @cwijayasundara
+/SECURITY.md                      @cwijayasundara
+/hooks/                           @cwijayasundara
+/.claude-plugin/                  @cwijayasundara
+/templates/settings.json          @cwijayasundara
+/templates/managed-settings.json  @cwijayasundara
+/templates/production-gate.sh     @cwijayasundara
+/templates/CODEOWNERS             @cwijayasundara
+/scripts/runguard.ts              @cwijayasundara
+/scripts/hooks.ts                 @cwijayasundara
+/scripts/githooks.ts              @cwijayasundara
+/tests/changed.mjs                @cwijayasundara

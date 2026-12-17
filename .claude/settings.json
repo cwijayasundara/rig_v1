@@ -1,5 +1,5 @@
 {
-  "$comment": "Working on rig itself. rig is not enabled on this repo (no .rig/): superpowers skills route the work, CLAUDE.md pins the models and the one-review-per-change rule. ENABLE_STOP_REVIEW=0 stops the security-guidance plugin's per-turn Opus review; run /security-review once per PR instead. model: sonnet keeps the coordinator off Opus (CLAUDE.md); /model opus only by explicit choice. permissions: the expensive test families ask first (a person runs them); force-push, reset --hard, clean and .env reads are denied. Rules match command text only.",
+  "$comment": "Working on rig itself. rig is not enabled on this repo (no .rig/): superpowers skills route the work, CLAUDE.md pins the models and the one-review-per-change rule. ENABLE_STOP_REVIEW=0 stops the security-guidance plugin's per-turn Opus review; run /security-review once per PR instead. model: sonnet keeps the coordinator off Opus (CLAUDE.md); /model opus only by explicit choice. permissions: the expensive test families ask first (a person runs them); force-push, reset --hard, clean and .env reads are denied. Rules match command text only. hooks.Stop runs .claude/hooks/on-stop.sh: npm run test:changed after a turn that changed files, three tries, STOP_GATE=off skips it.",
   "model": "sonnet",
   "env": {
     "ENABLE_STOP_REVIEW": "0",
@@ -15,7 +15,9 @@
       "Bash(node --disable-warning=ExperimentalWarning eval/*)",
       "Bash(node eval/*)",
       "Bash(git bisect run*)",
-      "Edit(/.claude/settings.json)"
+      "Edit(/.claude/settings.json)",
+      "Edit(/.claude/hooks/**)",
+      "Edit(/.github/CODEOWNERS)"
     ],
     "deny": [
       "Bash(git push --force*)",
@@ -24,6 +26,22 @@
       "Bash(git clean*)",
       "Read(.env)",
       "Read(.env.*)"
+    ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/on-stop.sh"
+            ],
+            "timeout": 300
+          }
+        ]
+      }
     ]
   }
 }
