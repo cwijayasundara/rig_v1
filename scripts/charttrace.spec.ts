@@ -35,6 +35,34 @@ test('chart trace names the first missing link of each requirement and is NOT ME
   assert.match(after.stdout.trim(), /chart-1 parity: MET \(2 of 2/)
 })
 
+// Ids restart in every sprint's PRD: before 2026-12-17 sprint 2 was MET on the strength of sprint 1's AC-1.1 test.
+test('chart trace: a requirement is never met by the test of another sprint that uses the same id', () => {
+  const repo = chart(), S2 = SP.replace('sprint-1', 'sprint-2')
+  write(repo, 'tests/notes.test.ts', "test('AC-1.1 refuses 81 characters', () => {})\n"); ship(repo)
+  write(repo, `${S2}/prd.md`, '# PRD\n\n## Functional requirements\n\n### FR-1: Fees\n\nNeed: fees\nPriority: must\n\n- AC-1.1: WHEN an invoice is late THE SYSTEM SHALL add a fee\n')
+  write(repo, `${S2}/requirements.md`, '- AC-1.1 [rule] prd.md:10 "WHEN an invoice is late THE SYSTEM SHALL add a fee"\n')
+  write(repo, `${S2}/intents/billing.md`, intent('- B1 (FR-1, AC-1.1): adds a fee to a late invoice').replace('sprint: 1', 'sprint: 2'))
+  write(repo, `${S2}/testplan/cases.md`, CASES(['| TC-1 | FR-1, AC-1.1 | billing | B1 | unit | late | fee |']))
+  write(repo, 'src/billing.ts', 'export const fee = 5\n'); write(repo, '.rig/changes/billing/pr.md', '---\nstate: open\n---\nbilling\n'); gitIn(repo, 'add', '-A'); gitIn(repo, 'commit', '-qm', 'feat: billing')
+  const two = sdlc(repo, ['chart', 'trace', '2'])
+  assert.equal(two.code, 1, two.stdout)
+  assert.match(two.stdout, /✗ AC-1\.1 [^\n]*src\/billing\.ts: merged, but no test names it/)
+  assert.equal(trace(repo).code, 0, 'sprint 1 keeps its own test')
+  write(repo, 'tests/late.test.ts', "test('AC-1.1 a late invoice has a fee', () => {})\n"); gitIn(repo, 'add', '-A'); gitIn(repo, 'commit', '-qm', 'test: late fee')
+  assert.equal(sdlc(repo, ['chart', 'trace', '2']).code, 0, 'a test no change owns still counts')
+})
+
+test('ship: another sprint\'s test of the same id does not cover this change; a test the branch adds to that file does', () => {
+  const repo = chart()
+  write(repo, 'tests/notes.test.ts', "test('AC-1.1 refuses 81 characters', () => {})\n"); ship(repo)
+  gitIn(repo, 'checkout', '-qb', 'sdlc/billing'); sdlc(repo, ['new', 'billing'])
+  write(repo, `${SP.replace('sprint-1', 'sprint-2')}/intents/billing.md`, intent('- B1 (FR-1, AC-1.1): adds a fee to a late invoice').replace('sprint: 1', 'sprint: 2'))
+  const atShip = (): string => sdlc(repo, ['check', '--at', 'ship', '--base', 'main', '--slug', 'billing']).stdout
+  assert.match(atShip(), /B1 AC-1\.1: no test names this acceptance criterion/)
+  write(repo, 'tests/notes.test.ts', "test('AC-1.1 refuses 81 characters', () => {})\ntest('B1 AC-1.1 a late invoice has a fee', () => {})\n")
+  assert.doesNotMatch(atShip(), /no test names this acceptance criterion/)
+})
+
 test('chart trace: a source line nothing maps, and a rule no behaviour cites, are named as lost', () => {
   const repo = chart()
   write(repo, `${SP}/conversion.md`, '- AC-1.1 source.md:1 "A note holds at most 80 characters."\n- context source.md:5 "We use a spreadsheet today." — background\n')

@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { ROOT, SENSORS_PATH, SENSORS_JSON, SDLC, PLUGIN_ROOT, exists, read, git, listChanges, sanctionWrites, writeAtomic } from './core.ts'
-import { loadPacks, detectStacks, packFile, packRegistry, PACKS_DIR } from './stackpacks.ts'
+import { loadPacks, detectStacks, packFile, packRegistry, PACKS_DIR, type StackPack } from './stackpacks.ts'
 import { writeSync, BRIEF } from './sync.ts'
 import { adaptPack } from './stackadapt.ts'
 import { isRegistryShape, type Contracts } from './registry.ts'
@@ -13,6 +13,11 @@ export function packContracts(c: Contracts, javaOk: boolean): { contracts: Contr
   if (javaOk || !/\bspecmatic\b/.test(`${c.validate} ${c.run}`)) return { contracts: c, note: '' }
   return { contracts: { ...c, validate: '', run: '' }, note: ' Contract commands left empty: java is not on PATH, and Specmatic runs on Java. Install a JRE, then set contracts.validate and contracts.run.' }
 }
+// The stack's language server plugin, as a hint (design 2026-12-17): each machine needs the server itself, so it is never switched on here and never blocks.
+export function lspNote(lsp: StackPack['lsp'], onPath: (bin: string) => boolean): string {
+  return lsp ? `\nLanguage server (optional): /plugin install ${lsp.plugin}@claude-plugins-official lets Claude find a symbol's callers and see type errors after an edit.${onPath(lsp.bin) ? '' : ` It needs ${lsp.bin}, which is not on the PATH: ${lsp.install}.`}` : ''
+}
+const onPath = (bin: string): boolean => (process.env.PATH ?? '').split(path.delimiter).some(d => d && ['', '.exe', '.cmd'].some(x => exists(path.join(d, bin + x))))
 const javaOk = (): boolean => spawnSync('java', ['-version'], { stdio: 'ignore' }).status === 0
 
 // `init --stack [name]`: with no sensors.json yet, write the detected stack pack as a registry. Onboarding only: it declares
@@ -56,7 +61,7 @@ export function declareStack(opt: string | true): string {
   const brief = path.join(ROOT, BRIEF)
   if (!exists(brief)) { fs.mkdirSync(path.dirname(brief), { recursive: true }); fs.copyFileSync(path.join(PLUGIN_ROOT, 'templates', 'brief.md'), brief) }
   const synced = writeSync(packRegistry(pack))
-  return `wrote .rig/sensors.json from the ${pack.stack} pack (${pack.sensors.length} sensors); edit the commands to fit this repo. ${BRIEF} is ready to fill in. ${prdFolder()}${synced}${pc.note}${notes.map(n => `\n${n}`).join('')}`
+  return `wrote .rig/sensors.json from the ${pack.stack} pack (${pack.sensors.length} sensors); edit the commands to fit this repo. ${BRIEF} is ready to fill in. ${prdFolder()}${synced}${pc.note}${notes.map(n => `\n${n}`).join('')}${lspNote(pack.lsp, onPath)}`
 }
 
 // The suggested PRD folder, on disk so a person finds it (2026-10-26 tester feedback): a README and the template, never a sprint

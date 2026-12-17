@@ -106,7 +106,7 @@ export function cmdPr(args: Args): void {
   if (frozen.length) fail(`not shipping: ${frozen.map(f => f.message).join('; ')}. Revert it, or a person re-approves or waives it`)
   // A review fix wave that changed behaviour amends the spec, but spec.md is hashed into the approval: the amendment goes in amendments.md (or "none").
   if (/^\s*[-*] .*→ fixed\b/m.test(section(read(path.join(CHANGES, slug, 'review.md')), 'Findings')) && !exists(path.join(CHANGES, slug, 'amendments.md'))) fail(`not shipping: review.md has fixed findings but ${slug} has no amendments.md; write it: one "- A<n> (B<n>): what now behaves differently, and why" line per fix that changed documented behaviour, or "none" under ## Amendments`)
-  const missing = draft ? [] : untestedAcs(slug, loadConfig().registry.paths)
+  const missing = draft ? [] : untestedAcs(slug, loadConfig().registry.paths, branchDiff(defaultBase() ?? 'HEAD'))
   if (missing.length) fail(`not shipping: no test names these acceptance criteria (name each test after its AC, e.g. test_ac_1_2_..., or put the id in the test title):\n${missing.map(m => `  ${m}`).join('\n')}`)
   // Whatever the user staged outside this change would ride into the commit: refuse before any side effect.
   const strangers = (git(['diff', '--cached', '--name-only']) ?? '').split('\n').map(f => f.trim()).filter(f => f && !ships(slug)(f))

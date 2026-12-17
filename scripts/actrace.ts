@@ -3,7 +3,7 @@
 import { ROOT, read, git } from './core.ts'
 import { isTest } from './model.ts'
 import type { Paths } from './registry.ts'
-import { intentOf } from './chart.ts'
+import { allIntents, intentOf } from './chart.ts'
 import { TAMPER_PATTERNS } from './sensors.ts'
 
 const AC_RE = /\bAC-\d+\.\d+\b/g
@@ -30,12 +30,37 @@ export function testsNaming(paths: Paths): (id: string) => string[] {
   return id => { const re = new RegExp(`(?<![a-z0-9.])${id.toLowerCase().replace('-', '[-_]').replace('.', '[._]')}(?![\\d.])`); return texts.filter(t => re.test(t.text)).map(t => t.f) }
 }
 
-// Each "B<n> AC-x.y" cited by the intent's behaviours that no test file names (as AC-x.y or ac_x_y, any case).
-export function untestedAcs(slug: string, paths: Paths): string[] {
+// Each change's files, from the commits that touched its record: the record and the code are committed together, so the link needs no upkeep by hand.
+export function changeFiles(): Map<string, Set<string>> {
+  const by = new Map<string, Set<string>>()
+  for (const commit of (git(['-c', 'core.quotePath=false', 'log', '--full-diff', '--name-only', '--format=%x00', '--', '.rig/changes']) ?? '').split('\0')) {
+    const files = commit.split('\n').filter(Boolean), code = files.filter(f => !/^\.(rig|claude)\//.test(f))
+    for (const slug of new Set(files.flatMap(f => /^\.rig\/changes\/([^/]+)\//.exec(f)?.[1] ?? []))) by.set(slug, new Set([...(by.get(slug) ?? []), ...code]))
+  }
+  return by
+}
+
+// The test files naming an id as sprint `n` means it. Ids restart in every sprint's PRD (2026-12-17: sprint 2 was MET by sprint 1's AC-1.1
+// test), so when another sprint cites the id too, a file only that sprint's changes committed does not count. `own`: files this branch changes.
+// Not caught: a file both sprints committed counts for both. A file no change owns counts for every sprint.
+export function testsOfSprint(paths: Paths): (id: string, n: number, own?: string[]) => string[] {
+  const naming = testsNaming(paths), intents = allIntents()
+  let files: Map<string, Set<string>> | undefined
+  return (id, n, own = []) => {
+    const found = naming(id), rivals = intents.filter(i => i.sprint !== n && i.behaviours.some(b => b.rules.includes(id) || b.reqs.includes(id)))
+    if (!found.length || !rivals.length) return found
+    const by = files ??= changeFiles(), touched = (is: { slug: string }[]): string[] => is.flatMap(i => [...(by.get(i.slug) ?? [])])
+    const mine = new Set([...own, ...touched(intents.filter(i => i.sprint === n))]), theirs = new Set(touched(rivals))
+    return found.filter(f => mine.has(f) || !theirs.has(f))
+  }
+}
+
+// Each "B<n> AC-x.y" cited by the intent's behaviours that no test file of its sprint names (as AC-x.y or ac_x_y, any case).
+export function untestedAcs(slug: string, paths: Paths, branch: { file: string }[]): string[] {
   const intent = intentOf(slug)
   if (!intent || !paths.tests.length) return []
   const cited = intent.behaviours.flatMap(b => [...new Set(`${b.rules.join(' ')} ${b.text}`.match(AC_RE) ?? [])].map(ac => ({ b: b.id, ac })))
   if (!cited.length) return []
-  const naming = testsNaming(paths)
-  return cited.filter(({ ac }) => !naming(ac).length).map(({ b, ac }) => `${b} ${ac}`)
+  const naming = testsOfSprint(paths)
+  return cited.filter(({ ac }) => !naming(ac, intent.sprint ?? -1, branch.map(d => d.file)).length).map(({ b, ac }) => `${b} ${ac}`)
 }
