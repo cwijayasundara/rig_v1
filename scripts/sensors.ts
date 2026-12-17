@@ -262,7 +262,7 @@ export function harnessTamper(diffs: FileDiff[], o: { point: 'stop' | 'ship' | '
     if (o.point === 'stop') {
       if (o.toolEdited && !o.toolEdited.has(d.file)) {
         if (d.file === SENSORS_JSON && onlyKnownRedRemoved(o.before(d.file), o.after(d.file))) continue
-        findings.push({ sensor: 'harness-tamper', severity: 'block', file: d.file, message: 'harness file changed outside Write/Edit (via Bash?)', fix: `revert it (git checkout -- ${d.file}), or ask the person to make this change` })
+        findings.push({ sensor: 'harness-tamper', severity: 'block', file: d.file, message: 'harness file changed outside Write/Edit (via Bash?)', fix: `put the file back to its content at HEAD with an edit, or ask the person to make this change` })
       } else if (reasons.length) {
         findings.push({ sensor: 'harness-tamper', severity: 'warn', file: d.file, message: reasons.join('; '), fix: 'the person allowed this edit; it shows in the review brief', labels: ['weakens-harness'] })
       }

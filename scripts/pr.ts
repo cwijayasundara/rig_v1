@@ -110,7 +110,7 @@ export function cmdPr(args: Args): void {
   if (missing.length) fail(`not shipping: no test names these acceptance criteria (name each test after its AC, e.g. test_ac_1_2_..., or put the id in the test title):\n${missing.map(m => `  ${m}`).join('\n')}`)
   // Whatever the user staged outside this change would ride into the commit: refuse before any side effect.
   const strangers = (git(['diff', '--cached', '--name-only']) ?? '').split('\n').map(f => f.trim()).filter(f => f && !ships(slug)(f))
-  if (strangers.length) fail(`not shipping: staged file(s) outside ${slug}: ${strangers.join(', ')}; unstage them (git restore --staged <file>) or commit them on their own`)
+  if (strangers.length) fail(`not shipping: staged file(s) outside ${slug}: ${strangers.join(', ')}; unstage them (git reset -q -- <file>) or commit them on their own`)
   const wasActive = activeSlug()
   if (head !== branch) {
     if (git(['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`]) !== null) fail(`not shipping: branch ${branch} already exists; check it out first`)
