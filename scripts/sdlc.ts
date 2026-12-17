@@ -14,7 +14,7 @@ import { readBaseline, branchDiff, turnDiff, type Snapshot } from './diffs.ts'
 import { cmdHook } from './hooks.ts'
 import { cmdCheck, cmdCheckFile, loadConfig } from './check.ts'
 import { inertSensors, isRegistryShape, type Inert } from './registry.ts'
-import { runCommand, recordRun } from './runs.ts'
+import { runCommand, recordRun } from './runs.ts'; import { runRefusal } from './runguard.ts'
 import { cmdVendor, installPluginOnly, installStandalone, inventory, older, pluginVersion } from './vendor.ts'; import { parseProfile } from './profile.ts'; import { cmdOff, cmdOn } from './off.ts'; import { weakeningLines } from './weaken.ts'
 import { cmdUpgrade } from './upgrade.ts'
 import { cmdBaseline } from './initbaseline.ts'
@@ -340,7 +340,7 @@ function cmdStartBrief(): void {
 // `run` takes its command after `--`, as one quoted argument: sdlc.ts run [--slug s] [--expect-fail] -- "<test command>"
 function cmdRun(head: Args): void {
   if (!head.rest?.length) fail('usage: run [--slug s] [--expect-fail] -- "<command>"')
-  const cmd = head.rest.join(' ')
+  const cmd = head.rest.join(' '); const refused = runRefusal(cmd); if (refused) fail(refused)
   const given = optString(head, 'slug')
   const slug = given ? checkSlug(given) : activeSlug()
   if (!slug || !exists(path.join(CHANGES, slug))) fail(`no such change: run ${skillRef('start')} first, or pass an existing --slug`)

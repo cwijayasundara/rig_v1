@@ -96,7 +96,19 @@
       "Edit(/.rig/changes/*/evidence/agents.jsonl)",
       "Edit(/.rig/changes/*/evidence/human.jsonl)",
       "Edit(/.rig/changes/*/verify.json)",
-      "Edit(/.rig/changes/*/pr.md)"
+      "Edit(/.rig/changes/*/pr.md)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git reset --hard*)",
+      "Bash(git clean*)",
+      "Bash(git checkout -- *)",
+      "Bash(git stash drop*)",
+      "Bash(git restore *)",
+      "Bash(gh pr merge*)",
+      "Bash(gh api *merge*)",
+      "Bash(npm publish*)",
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/**)"
     ]
   },
   "env": {

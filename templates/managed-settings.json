@@ -1,8 +1,8 @@
 {
-  "$comment": "Managed settings for rig repos: the playbook's p.42 worked example plus what rig needs. A starting point to tailor, not a file to copy: every deny trades capability for control, so set it by each repo's data classification. Deploy with MDM or the admin console to /Library/Application Support/ClaudeCode/managed-settings.json (macOS), /etc/claude-code/managed-settings.json (Linux, WSL) or C:\\Program Files\\ClaudeCode\\managed-settings.json (Windows). Tailor: the domains, the marketplace repos (point rig@rig at your fork), the credential paths and env vars, the version floor and the allow list (your real build, test and lint commands). Rules use ./path: a /path rule here would anchor at this file's folder, not the repo. allowManagedPermissionRulesOnly drops every project rule, so rig's own rules are repeated here (a test keeps them in step with templates/settings.json). allowManagedHooksOnly blocks project and plugin hooks except those of force-enabled plugins, so rig is force-enabled; RIG_MANAGED_HOOKS_ONLY tells rig so even when these settings come from the server and are not on disk. The sandbox denies GITHUB_TOKEN: gh, which /rig:pr uses, then needs its own login (gh auth login) or a narrower token. Install templates/production-gate.sh at the hook path below (root-owned, not writable by engineers) and set RIG_PRODUCTION_ENV to your production environment's name. Trade-offs to weigh (SECURITY.md): the sdlc.ts allow rule lets `sdlc.ts run --` run any command past these denies, git * can push anywhere the sandbox reaches, and the GitHub domains are an egress route.",
+  "$comment": "Managed settings for rig repos: the playbook's p.42 worked example plus what rig needs. A starting point to tailor, not a file to copy: every deny trades capability for control, so set it by each repo's data classification. Deploy with MDM or the admin console to /Library/Application Support/ClaudeCode/managed-settings.json (macOS), /etc/claude-code/managed-settings.json (Linux, WSL) or C:\\Program Files\\ClaudeCode\\managed-settings.json (Windows). Tailor: the domains, the marketplace repos (point rig@rig at your fork), the credential paths and env vars, the version floor and the allow list (your real build, test and lint commands). Rules use ./path: a /path rule here would anchor at this file's folder, not the repo. allowManagedPermissionRulesOnly drops every project rule, so rig's own rules are repeated here (a test keeps them in step with templates/settings.json). allowManagedHooksOnly blocks project and plugin hooks except those of force-enabled plugins, so rig is force-enabled; RIG_MANAGED_HOOKS_ONLY tells rig so even when these settings come from the server and are not on disk. The sandbox denies GITHUB_TOKEN: gh, which /rig:pr uses, then needs its own login (gh auth login) or a narrower token. Install templates/production-gate.sh at the hook path below (root-owned, not writable by engineers) and set RIG_PRODUCTION_ENV to your production environment's name. Trade-offs to weigh (SECURITY.md): the sdlc.ts allow rule lets `sdlc.ts run --` run a test command (it refuses one whose text matches these denies; a script it runs still passes), git is allowed only for the commands rig runs, and the GitHub domains are an egress route.",
   "permissions": {
     "allow": [
-      "Bash(git *)", "Bash(make build)", "Bash(make test)", "Bash(make lint)",
+      "Bash(git add *)", "Bash(git commit *)", "Bash(git checkout -b *)", "Bash(git checkout rig/*)", "Bash(git rev-parse *)", "Bash(git remote *)", "Bash(git init*)", "Bash(git branch -m *)", "Bash(make build)", "Bash(make test)", "Bash(make lint)",
       "Edit(.rig/**)", "Bash(node --disable-warning=ExperimentalWarning .rig/bin/sdlc.ts *)",
       "Skill(rig:start)", "Skill(rig:start *)", "Skill(rig:plan)", "Skill(rig:plan *)", "Skill(rig:build)", "Skill(rig:build *)",
       "Skill(rig:test)", "Skill(rig:test *)", "Skill(rig:pr)", "Skill(rig:pr *)", "Skill(rig:rule)", "Skill(rig:rule *)", "Skill(rig:arch)", "Skill(rig:arch *)", "Skill(rig:app)", "Skill(rig:app *)",
@@ -25,7 +25,19 @@
       "Edit(./.rig/changes/*/approval.json)", "Edit(./.rig/off.json)", "Edit(./.rig/autonomy.json)", "Edit(./.rig/product/sprints/**/approval.json)", "Edit(./.rig/product/sprints/**/waivers.json)", "Edit(./.rig/waivers.jsonl)", "Edit(./.rig/gates.jsonl)",
       "Edit(./.rig/.gate)", "Edit(./.rig/.baseline)", "Edit(./.rig/unresolved.json)",
       "Edit(./.rig/changes/*/evidence/runs.jsonl)", "Edit(./.rig/changes/*/evidence/agents.jsonl)", "Edit(./.rig/changes/*/evidence/human.jsonl)", "Edit(./.rig/changes/*/verify.json)",
-      "Edit(./.rig/changes/*/pr.md)"
+      "Edit(./.rig/changes/*/pr.md)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git reset --hard*)",
+      "Bash(git clean*)",
+      "Bash(git checkout -- *)",
+      "Bash(git stash drop*)",
+      "Bash(git restore *)",
+      "Bash(gh pr merge*)",
+      "Bash(gh api *merge*)",
+      "Bash(npm publish*)",
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/**)"
     ],
     "disableBypassPermissionsMode": "disable"
   },
