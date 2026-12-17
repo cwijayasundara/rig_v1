@@ -73,7 +73,7 @@ const rel = (abs: string[], tree: ChartTree): string[] => [...new Set(abs.filter
 
 // The folder an intent sits in is its sprint; `declared` is what its frontmatter says, and a difference is a finding.
 type Charted = Omit<Intent, 'sprint'> & { sprint: number; declared: number | null; file: string }
-const allIntents = (): Charted[] => sprintsOnDisk().flatMap(n => {
+export const allIntents = (): Charted[] => sprintsOnDisk().flatMap(n => {
   const dir = intentsDir(n)
   return exists(dir) ? fs.readdirSync(dir).filter(f => f.endsWith('.md') && !local(f)).sort().map(f => { const file = path.join(dir, f), i = parseIntent(f.slice(0, -3), read(file)); return { ...i, declared: i.sprint, sprint: n, file } }) : []
 })

@@ -3,7 +3,7 @@
 // what the change can reach. TypeScript, JavaScript and Python are read; a changed file in another language is named as not analysed, never "none".
 import fs from 'node:fs'
 import path from 'node:path'
-import { ROOT, CHANGES, SENSORS_JSON, gitIn, read, exists, fail, checkSlug, type Args } from './core.ts'
+import { ROOT, CHANGES, SENSORS_JSON, gitIn, read } from './core.ts'
 import { matchesAny, isTest, blastRadius } from './model.ts'
 import { parseRegistry } from './registry.ts'
 
@@ -90,11 +90,4 @@ export function dependentsLines(slug: string): string[] {
     ...(rest.length ? ['Other files that import them (one this change must edit goes into spec.md ## Blast radius; the others must keep working unedited):', ...rest.map(row)] : []),
     ...(d.unsupported.length ? [`Not analysed (a language this search does not read): ${d.unsupported.join(', ')}`] : []),
     ...(d.limited ? ['The search read only the first 5000 source files.'] : [])]
-}
-
-export function cmdDependents(args: Args): void {
-  const slug = args.pos[0] ? checkSlug(args.pos[0]) : ''
-  if (!slug || !exists(path.join(CHANGES, slug))) return fail('usage: dependents <slug>')
-  const lines = dependentsLines(slug)
-  process.stdout.write(`${lines.length ? lines.join('\n') : `dependents: no file of ${slug}'s blast radius exists yet, so nothing imports it`}\n`)
 }

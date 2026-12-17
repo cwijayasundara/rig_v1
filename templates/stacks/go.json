@@ -1,6 +1,7 @@
 {
   "stack": "go",
   "markers": ["go.mod"],
+  "lsp": { "plugin": "gopls-lsp", "bin": "gopls", "install": "go install golang.org/x/tools/gopls@latest" },
   "holdout": "bash {file}",
   "paths": { "tests": ["**/*_test.go"], "testSupport": ["**/testdata/**"] },
   "contracts": { "files": [], "validate": "", "run": "" },

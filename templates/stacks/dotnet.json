@@ -1,6 +1,7 @@
 {
   "stack": "dotnet",
   "markers": ["*.sln", "*.csproj"],
+  "lsp": { "plugin": "csharp-lsp", "bin": "csharp-ls", "install": "dotnet tool install --global csharp-ls" },
   "holdout": "bash {file}",
   "paths": { "tests": ["**/*.Tests/**", "**/*.Test/**", "**/*Tests.cs"], "testSupport": ["**/TestData/**"] },
   "contracts": { "files": [], "validate": "", "run": "" },

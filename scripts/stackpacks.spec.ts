@@ -6,6 +6,8 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { loadPacks, parsePack, detectStacks, packRegistry, PACKS_DIR } from './stackpacks.ts'
 import { adaptPack } from './stackadapt.ts'
+import { lspNote } from './stackinit.ts'
+import { makeRepo, sdlc, write } from './testkit.ts'
 import { NOT_RUN_HERE } from './sensors.ts'
 import { runCommand } from './runs.ts'
 import { lastNumber } from './counts.ts'
@@ -89,6 +91,18 @@ test('a pack may not declare built-ins, must name its file and must have markers
   assert.match(parsePack(JSON.stringify({ ...ok, markers: [] }), 'x.json').errors.join(), /markers must be a non-empty list/)
   assert.match(parsePack(JSON.stringify({ ...ok, sensors: [{ id: 'secrets', builtin: true }] }), 'x.json').errors.join(), /packs declare no built-in sensors/)
   assert.match(parsePack(JSON.stringify({ ...ok, sensors: [{ id: 'lint' }] }), 'x.json').errors.join(), /x.json: sensors\[0\]/)
+})
+
+test('every pack names its language server plugin, and init --stack prints it as a hint that never fails', () => {
+  for (const p of loadPacks(PACKS_DIR).packs) { assert.match(p.lsp?.plugin ?? '', /^[a-z-]+-lsp$/, p.stack); assert.ok(p.lsp?.bin && p.lsp.install, p.stack) }
+  assert.match(parsePack('{"stack":"x","markers":["x"],"sensors":[],"lsp":{"plugin":"x-lsp"}}', 'x.json').errors.join(), /lsp needs plugin, bin and install/)
+  const lsp = { plugin: 'x-lsp', bin: 'x-server', install: 'get x-server' }
+  assert.match(lspNote(lsp, () => false), /\/plugin install x-lsp@claude-plugins-official.*x-server.*not on the PATH.*get x-server/)
+  assert.doesNotMatch(lspNote(lsp, () => true), /PATH|get x-server/)
+  assert.equal(lspNote(null, () => false), '')
+  const repo = makeRepo(); write(repo, 'package.json', '{"name":"x"}')
+  const r = sdlc(repo, ['init', '--stack'])
+  assert.equal(r.code, 0, r.stderr); assert.match(r.stdout, /\/plugin install typescript-lsp@claude-plugins-official/)
 })
 
 test('detects stacks from marker files and globs, and returns all matches', () => {

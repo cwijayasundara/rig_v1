@@ -2,11 +2,11 @@
 // behaviours that cite it, the cases and the test files that name it, and the code files of the intents that built it. The first
 // missing link is the gap, so a requirement lost anywhere between the BRD and the trunk is named, whatever the size of the list.
 import path from 'node:path'
-import { read, exists, out, git } from './core.ts'
+import { read, exists, out } from './core.ts'
 import { loadConfig } from './check.ts'
 import { intentsOf } from './chart.ts'
 import { isShipped } from './lifecycle.ts'
-import { testsNaming } from './actrace.ts'
+import { changeFiles, testsOfSprint } from './actrace.ts'
 import { parseCases, parseLedger } from './chartcheck.ts'
 import { parseMap, conversionProblems } from './prdformat.ts'
 import { prdPath, sourcePath, conversionPath, ledgerPath, testplanDir } from './product.ts'
@@ -14,14 +14,11 @@ import { prdPath, sourcePath, conversionPath, ledgerPath, testplanDir } from './
 export type TraceRow = { id: string; source: number[]; quote: string; behaviours: string[]; cases: string[]; tests: string[]; code: string[]; gap: string | null }
 export type Trace = { rows: TraceRow[]; lost: string[]; context: { line: number; quote: string; reason: string }[]; deferred: string[] }
 
-// The files the commits of a change touched: its record and its code are committed together, so the link needs no upkeep by hand.
-const codeOf = (slug: string): string[] => [...new Set((git(['log', '--full-diff', '--name-only', '--format=', '--', `.rig/changes/${slug}`]) ?? '').split('\n').filter(f => f && !/^\.(rig|claude)\//.test(f)))].sort()
-
 export function traceOf(n: number): Trace {
   const intents = intentsOf(n), cases = parseCases(read(path.join(testplanDir(n), 'cases.md'))), ledger = exists(ledgerPath(n)) ? parseLedger(read(ledgerPath(n))) : []
   const converted = exists(sourcePath(n)) && exists(conversionPath(n)), map = converted ? parseMap(read(conversionPath(n))) : []
-  const naming = testsNaming(loadConfig().registry.paths)
-  const shipped = new Map(intents.map(i => [i.slug, isShipped(i.slug)])), code = new Map(intents.map(i => [i.slug, shipped.get(i.slug) ? codeOf(i.slug) : []]))
+  const ofSprint = testsOfSprint(loadConfig().registry.paths), naming = (id: string): string[] => ofSprint(id, n), files = changeFiles()
+  const shipped = new Map(intents.map(i => [i.slug, isShipped(i.slug)])), code = new Map(intents.map(i => [i.slug, shipped.get(i.slug) ? [...(files.get(i.slug) ?? [])].sort() : []]))
   const rows = ledger.filter(r => r.kind === 'rule' || r.kind === 'answer').map((r): TraceRow => {
     const ids = [r.id, ...(r.alias ? [r.alias] : [])], has = (x: { reqs: string[]; rules: string[] }): boolean => ids.some(id => x.rules.includes(id) || x.reqs.includes(id))
     const mine = intents.filter(i => i.behaviours.some(has)), proving = cases.filter(has), inCases = proving.map(c => c.id)

@@ -1,6 +1,7 @@
 {
   "stack": "python",
   "markers": ["pyproject.toml", "requirements.txt", "setup.py"],
+  "lsp": { "plugin": "pyright-lsp", "bin": "pyright-langserver", "install": "npm install -g pyright, or pipx install pyright" },
   "holdout": "uv run pytest -q $(grep -qs '\\[tool\\.pytest' pyproject.toml && echo '-c pyproject.toml') {file}",
   "paths": { "tests": ["**/test_*.py", "**/*_test.py", "**/tests/**"], "testSupport": ["**/conftest.py", "**/fixtures/**", "**/pytest.ini", "**/tox.ini"] },
   "contracts": { "files": [], "validate": "", "run": "" },

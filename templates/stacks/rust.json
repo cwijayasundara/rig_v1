@@ -1,6 +1,7 @@
 {
   "stack": "rust",
   "markers": ["Cargo.toml"],
+  "lsp": { "plugin": "rust-analyzer-lsp", "bin": "rust-analyzer", "install": "rustup component add rust-analyzer" },
   "holdout": "bash {file}",
   "paths": { "tests": ["**/tests/**", "**/benches/**"], "testSupport": ["**/fixtures/**"] },
   "contracts": { "files": [], "validate": "", "run": "" },

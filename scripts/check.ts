@@ -193,7 +193,7 @@ function shipVerdicts(slug: string, config: Registry, diffs: FileDiff[], base: s
     const what = behaviourText(spec, 'Behaviours', id)
     findings.push({ sensor: 'traceability', severity: 'block', message: `${id}${what ? ` (${what})` : ''} has no test that names it`, fix: `add a test whose name or comment says ${id} and proves it` })
   }
-  for (const m of untestedAcs(slug, config.paths)) findings.push({ sensor: 'traceability', severity: 'block', message: `${m}: no test names this acceptance criterion`, fix: 'name a test after it (test_ac_1_2_..., or the id in its title)' })
+  for (const m of untestedAcs(slug, config.paths, diffs)) findings.push({ sensor: 'traceability', severity: 'block', message: `${m}: no test names this acceptance criterion`, fix: 'name a test after it (test_ac_1_2_..., or the id in its title)' })
   // Red for new behaviour, green-on-base for a refactor, nothing extra for a chore.
   findings.push(...intentShipFindings(slug, config, diffs, budgetMs, base, planGate))
   const type = changeType(slug)

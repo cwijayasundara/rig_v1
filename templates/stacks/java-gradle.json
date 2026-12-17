@@ -1,6 +1,7 @@
 {
   "stack": "java-gradle",
   "markers": ["build.gradle", "build.gradle.kts"],
+  "lsp": { "plugin": "jdtls-lsp", "bin": "jdtls", "install": "brew install jdtls, or see the plugin README" },
   "holdout": "bash {file}",
   "paths": { "tests": ["**/src/test/**", "**/*Test.java", "**/*Test.kt"], "testSupport": ["**/src/test/resources/**"] },
   "contracts": { "files": [], "validate": "", "run": "" },
