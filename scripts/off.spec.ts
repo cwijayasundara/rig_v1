@@ -135,7 +135,7 @@ const onPr = (repo: string, files: Record<string, string>): void => {
   commitAll(repo, 'pr')
 }
 
-test('the ai-review guard: base marker or an off-only PR pass; a mixed PR or a directory does not', () => {
+test('the ai-review guard: base marker or an off-only PR pass; a mixed PR or a directory does not', { skip: process.platform === 'win32' && 'the guard line runs in the ubuntu ai-review job; its sh and git ref syntax are POSIX' }, () => {
   assert.equal(runGuard(() => {}), 3, 'no marker: review as normal')
   assert.equal(runGuard(repo => { sdlc(repo, ['off', '--why', 'x']); commitAll(repo, 'off') }), 0, 'marker on the base')
   const pr = (files: Record<string, string>): number | null => {

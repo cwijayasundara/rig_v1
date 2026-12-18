@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { RULES, check, applyResults, freezeFor, parse, scenarioHash, shipCheck, behavioursFrom, type Results, type Adjudication } from './intentmap.ts'
 
 const FIX = path.resolve(import.meta.dirname, '../eval/fixtures/intent-map')
@@ -50,7 +51,7 @@ test('early result, stale scenario, vacuous clause, missing mutant and prune eac
 })
 
 test('parity: the port returns the oracle rule list on the fixtures', async () => {
-  const oracle = await import(path.join(FIX, '../../intent-map.mjs'))
+  const oracle = await import(pathToFileURL(path.join(FIX, '../../intent-map.mjs')).href)
   for (const [file, phase] of [['login/intent-plan.md', 'plan'], ['cases/gap.md', 'plan'], ['cases/one-way.md', 'plan'], ['cases/silent-one-way.md', 'plan']] as const) {
     const text = read(file)
     assert.deepEqual(rules(check(text, { phase })), rules(oracle.check(text, { phase })), file)
@@ -257,7 +258,7 @@ test('review fixes: a Trusted name may be dotted, a contract may mention pin:, a
   const text = trusted('The admin role only when `jwt.sign()` accepts it.', '## Trusted\n- jwt.sign: maps. pin: x. pin: pytest -q\n\n')
   assert.deepEqual(unpinned(text), [])
   assert.deepEqual(parse(text).trusted, [{ name: 'jwt.sign', contract: 'maps. pin: x', pin: 'pytest -q' }])
-  const oracle = await import(path.join(FIX, '../../intent-map.mjs'))
+  const oracle = await import(pathToFileURL(path.join(FIX, '../../intent-map.mjs')).href)
   assert.deepEqual(oracle.parse(text.replace(/\n/g, '\r\n')).trusted, oracle.parse(text).trusted)
 })
 

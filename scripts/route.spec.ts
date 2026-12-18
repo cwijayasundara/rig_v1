@@ -141,7 +141,7 @@ test('review fix: an unquoted request (extra positionals) fails with usage, neve
 
 test('review fix: the single-quoted form the skill prescribes runs nothing inside a shell', () => {
   const repo = makeRepo()
-  const script = path.resolve(import.meta.dirname, 'sdlc.ts')
+  const script = path.resolve(import.meta.dirname, 'sdlc.ts').split(path.sep).join('/') // sh reads a backslash as an escape
   const cmd = `node --disable-warning=ExperimentalWarning ${script} route-check bugfix '\`touch marker\` fails with a 500 $(touch marker2) it'\\''s bad'`
   const r = spawnSync('sh', ['-c', cmd], { cwd: repo, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: repo } })
   assert.equal(r.status, 0, r.stderr)

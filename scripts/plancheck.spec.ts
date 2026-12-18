@@ -2,8 +2,10 @@
 import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { makeRepo, sdlc, write, gitIn, registry } from './testkit.ts'
+const WIN = process.platform === 'win32'
 
 let repo: string
 const INTENT = '.rig/product/sprints/sprint-1/intents/demo.md'
@@ -103,7 +105,7 @@ test('--commit then a source commit passes', () => {
   assert.equal(after.code, 0, after.stdout)
 })
 
-const changesAfter = () => spawnSync('node', ['--disable-warning=ExperimentalWarning', '--input-type=module', '-e', `const m = await import(${JSON.stringify(path.resolve(import.meta.dirname, 'plancheck.ts'))}); console.log(JSON.stringify(m.planChangesAfterBuild('demo', 'main')))`], { cwd: repo, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: repo } })
+const changesAfter = () => spawnSync('node', ['--disable-warning=ExperimentalWarning', '--input-type=module', '-e', `const m = await import(${JSON.stringify(pathToFileURL(path.resolve(import.meta.dirname, 'plancheck.ts')).href)}); console.log(JSON.stringify(m.planChangesAfterBuild('demo', 'main')))`], { cwd: repo, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: repo } })
 test('a later plan.md edit is listed by planChangesAfterBuild', () => {
   setup(); branched()
   assert.deepEqual(JSON.parse(changesAfter().stdout), [])
@@ -194,7 +196,7 @@ test('the merge queue run skips the order check', () => {
   assert.doesNotMatch(ciWith({ GITHUB_EVENT_NAME: 'merge_group' }, '--slug', 'demo').stdout, /source committed before the plan/)
 })
 
-test('CI blocks a force-pushed PR branch, and an unreadable timeline', () => {
+test('CI blocks a force-pushed PR branch, and an unreadable timeline', { skip: WIN && 'the test fakes gh or claude with a POSIX script, and Windows cannot run an extensionless executable; the product calls the real gh.exe and claude' }, () => {
   goodBranch()
   assert.match(ciWith(prEnv('[[{"event":"head_ref_force_pushed"}]]'), '--slug', 'demo').stdout, /the branch was force-pushed: plan-before-code cannot be vouched for; push the plan commit and later commits without rewriting/)
   assert.match(ciWith(prEnv(null), '--slug', 'demo').stdout, /\[plan-check\]\n[^\n]*timeline/)
@@ -253,7 +255,7 @@ test('CI: source changed with no change record blocks under gates.requireChart; 
 })
 
 const seal = () => {
-  const r = spawnSync(process.execPath, ['--input-type=module', '-e', `const { writeChartApproval } = await import(${JSON.stringify(path.resolve(import.meta.dirname, 'chart.ts'))}); writeChartApproval(1, 'Reviewer')`], { cwd: repo, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: repo } })
+  const r = spawnSync(process.execPath, ['--input-type=module', '-e', `const { writeChartApproval } = await import(${JSON.stringify(pathToFileURL(path.resolve(import.meta.dirname, 'chart.ts')).href)}); writeChartApproval(1, 'Reviewer')`], { cwd: repo, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: repo } })
   assert.equal(r.status, 0, r.stderr)
   gitIn(repo, 'add', '.rig/product')
   gitIn(repo, 'commit', '-qm', 'seal chart')

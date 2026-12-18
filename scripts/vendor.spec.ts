@@ -519,7 +519,7 @@ test('the vendored checker runs in a commonjs repo: .rig/bin marks itself as ES 
 test('no vendored template is a file a test runner collects: slice files end in .tmpl', () => {
   const repo = makeRepo()
   assert.equal(sdlc(repo, ['vendor', '--standalone']).code, 0)
-  const tpl = walk(path.join(repo, '.rig/templates')).map(f => path.relative(repo, f))
+  const tpl = walk(path.join(repo, '.rig/templates')).map(f => path.relative(repo, f).split(path.sep).join('/'))
   assert.ok(tpl.some(f => f.includes('/slices/')), 'slices are vendored')
   const collected = tpl.filter(f => /(\.test|\.spec)\.[cm]?[jt]sx?$|(^|\/)test_[^/]*\.py$|_test\.(go|py)$/.test(f))
   assert.deepEqual(collected, [])

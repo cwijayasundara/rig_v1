@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
 import { makeRepo, sdlc, write, gitIn, approvedChange, verified, ARCH_OK, IMPL_OK, approveChart } from './testkit.ts'
+const WIN = process.platform === 'win32'
 
 let repo: string
 beforeEach(() => { repo = makeRepo(); sdlc(repo, ['init']); write(repo, '.rig/sensors.json', JSON.stringify({ gates: { plan: true }, sensors: [] })) })
@@ -322,7 +323,7 @@ function fakeGh(): { env: Record<string, string>; log: string } {
   return { env: { RIG_GH: bin }, log }
 }
 
-test('pr --draft with a stale verify.json runs gh pr create --draft; without it the refusal stands', () => {
+test('pr --draft with a stale verify.json runs gh pr create --draft; without it the refusal stands', { skip: WIN && 'the test fakes gh or claude with a POSIX script, and Windows cannot run an extensionless executable; the product calls the real gh.exe and claude' }, () => {
   approvedChange(repo, 'demo')
   write(repo, 'test/a.test.js', '// B1\n')
   const { env, log } = fakeGh()
@@ -334,7 +335,7 @@ test('pr --draft with a stale verify.json runs gh pr create --draft; without it 
   assert.match(fs.readFileSync(path.join(repo, '.rig/changes/demo/pr-body.md'), 'utf8'), /^> Draft: blocked\. budget spent/)
 })
 
-test('pr with a PR prints what a /steward watch needs: auto mode, its own checkout, trust and auto-merge; a draft prints none', () => {
+test('pr with a PR prints what a /steward watch needs: auto mode, its own checkout, trust and auto-merge; a draft prints none', { skip: WIN && 'the test fakes gh or claude with a POSIX script, and Windows cannot run an extensionless executable; the product calls the real gh.exe and claude' }, () => {
   approvedChange(repo, 'demo')
   write(repo, 'test/a.test.js', '// B1\n')
   verified(repo, 'demo')
@@ -353,7 +354,7 @@ test('pr with a PR prints what a /steward watch needs: auto mode, its own checko
 
 const blockedRow = (at: string): string => [{ kind: 'launch', id: 'a', agent: 'x', model: 'haiku', at }, { kind: 'done', id: 'a', status: 'BLOCKED', note: 'no API key', tokens: null, toolUses: null, ms: null }].map(r => JSON.stringify(r)).join('\n') + '\n'
 
-test('a BLOCKED agent row makes pr fail until --draft; --draft still keeps the plan-approval refusal', () => {
+test('a BLOCKED agent row makes pr fail until --draft; --draft still keeps the plan-approval refusal', { skip: WIN && 'the test fakes gh or claude with a POSIX script, and Windows cannot run an extensionless executable; the product calls the real gh.exe and claude' }, () => {
   sdlc(repo, ['new', 'demo'])
   assert.match(sdlc(repo, ['pr', 'demo', '--draft', '--message', 'feat: demo']).stderr, /plan is not approved/)
   repo = makeRepo(); sdlc(repo, ['init']); write(repo, '.rig/sensors.json', JSON.stringify({ gates: { plan: true }, sensors: [] }))
@@ -378,7 +379,7 @@ test('a BLOCKED row older than the latest passing verify is ignored', () => {
   assert.equal(r.code, 0, r.stderr)
 })
 
-test('a draft scans what it commits for secrets and commits nothing on a hit; a follow-up without --draft drops the draft line', () => {
+test('a draft scans what it commits for secrets and commits nothing on a hit; a follow-up without --draft drops the draft line', { skip: WIN && 'the test fakes gh or claude with a POSIX script, and Windows cannot run an extensionless executable; the product calls the real gh.exe and claude' }, () => {
   approvedChange(repo, 'demo')
   write(repo, 'test/a.test.js', '// B1\n')
   write(repo, 'src/leak.js', 'export const k = "AKIAIOSFODNN7EXAMPLE"\n')
@@ -431,7 +432,7 @@ function readyWithSource(): void {
 }
 const prWith = (env: Record<string, string>, extra: string[] = []) => sdlc(repo, ['pr', 'demo', '--message', 'feat: demo', ...extra], { env: { RIG_WIKI: '', ...env } })
 
-test('pr builds the code wiki itself and the commit carries it', () => {
+test('pr builds the code wiki itself and the commit carries it', { skip: WIN && 'the test fakes gh or claude with a POSIX script, and Windows cannot run an extensionless executable; the product calls the real gh.exe and claude' }, () => {
   readyWithSource()
   const r = prWith({ RIG_CLAUDE: fakeClaude() })
   assert.equal(r.code, 0, r.stderr)

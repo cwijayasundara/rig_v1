@@ -263,7 +263,7 @@ export function chartFindings(n: number, withCases: boolean): ChartFinding[] {
 export const chartWaivers = (n: number): ChartWaiver[] => { try { const v = JSON.parse(read(waiversPath(n))) as unknown; return Array.isArray(v) ? (v as ChartWaiver[]) : [] } catch { return [] } }
 // `chart done N`: what the chart still lacks before the person's one approval. Empty means every step ran and nothing blocks.
 export function chartDone(n: number): string[] {
-  const rel = (p: string): string => path.relative(ROOT, p)
+  const rel = (p: string): string => path.relative(ROOT, p).split(path.sep).join('/') // the same text on every platform
   const need = chartSize(n).tier === 'S'
     ? [path.join(testplanDir(n), 'cases.md'), reviewPath(n), planPath(n)]
     : [path.join(testplanDir(n), 'plan.md'), path.join(testplanDir(n), 'cases.md'), path.join(testplanDir(n), 'data'), reviewPath(n), planPath(n)]
