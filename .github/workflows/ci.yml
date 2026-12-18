@@ -44,6 +44,8 @@ jobs:
       # the specs build git repos of their own: no CRLF conversion in them either (Windows runners default autocrlf to true)
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # eval/run.test.mjs reads scripts/registry.ts at an old commit (git show 7324485:...)
       - uses: actions/setup-node@v4
         with:
           node-version: '22.18'
