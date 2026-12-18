@@ -1,7 +1,7 @@
 import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { makeRepo, write, gitIn, sdlc } from './testkit.ts'
-import { buildReport, reportText, humanTime, tierFit } from './report.ts'
+import { buildReport, reportText, humanTime, ciTime, tierFit } from './report.ts'
 
 let repo: string
 const at = (iso: string): void => { process.env.GIT_AUTHOR_DATE = iso; process.env.GIT_COMMITTER_DATE = iso }
@@ -116,6 +116,15 @@ test('report --github: --since and the limit trim the window; an unreadable GitH
   const t = humanTime(() => { throw new Error('gh: not logged in\nextra') }, null)
   assert.deepEqual(Object.keys(t), ['unavailable'])
   assert.match((t as { unavailable: string }).unavailable, /not logged in.*gh installed/)
+})
+
+test('report --github: CI time is the run duration, re-run and failure share of the pull_request runs; an unreadable GitHub is named', () => {
+  const run = (start: string, end: string, extra = {}) => ({ run_started_at: `2026-10-02T${start}:00Z`, updated_at: `2026-10-02T${end}:00Z`, run_attempt: 1, conclusion: 'success', ...extra })
+  const c = ciTime(fakeGithub({ 'actions/runs': [{ workflow_runs: [run('10:00', '10:04'), run('10:00', '10:10', { run_attempt: 2 }), run('11:00', '11:02', { conclusion: 'failure' }), run('12:00', '12:08')] }] }), null)
+  assert.deepEqual(c, { runs: 4, minutes: { median: 6, p95: 10 }, rerunPct: 25, failedPct: 25 })
+  assert.equal((ciTime(fakeGithub({ 'actions/runs': [{ workflow_runs: [run('10:00', '10:04'), run('10:00', '10:10')] }] }), null, 1) as { runs: number }).runs, 1)
+  assert.match(reportText({ ...buildReport(repo), ci: c }), /CI \(GitHub\), 4 pull_request run\(s\): minutes median 6, p95 10; re-run 25%, failed 25%/)
+  assert.deepEqual(Object.keys(ciTime(() => { throw new Error('gh: not logged in') }, null)), ['unavailable'])
 })
 
 test('report --github through the CLI: the default report stays git-only, --github adds the block, a missing gh says so', () => {

@@ -27,6 +27,7 @@ type Report = {
   repeat: { classes: number; changes: number } // finding and waiver classes seen in 2+ changes, and the changes carrying one
   unavailable: string[]
   humanTime?: HumanTime | { unavailable: string } // only with --github: GitHub holds it, git does not
+  ci?: CiTime | { unavailable: string } // only with --github: the pull_request workflow runs, where a change waits on CI
   reviewHealth?: Health[] | { unavailable: string } // only with --github: per approver over the last risk.window PRs
   agents: { launches: number; tokens: number; minutes: number; changes: number } // summed over the shipped changes' evidence/agents.jsonl (N6)
   humanLoad: HumanLoad | null // from each shipped change's evidence/human.jsonl (the hooks write counts only); null: none has one
@@ -53,6 +54,10 @@ type HumanTime = {
   waitHours: { median: number; p95: number; of: number } | null // PR opened to the first human review; of: the PRs that had one
   unreviewed: number // merged with no human review at all
 }
+
+// Where a PR waits on CI (the AI-native SDLC article's Deploy-CI stage): minutes from a run's start to its end, the share re-run, the share failed. Queue time is not in the run record.
+type CiTime = { runs: number; minutes: { median: number; p95: number }; rerunPct: number; failedPct: number }
+type GhRun = { run_started_at?: string; updated_at?: string; run_attempt?: number; conclusion?: string | null }
 
 type GhUser = { login?: string; type?: string } | null
 type GhPull = { number: number; merged_at: string | null; created_at: string; user: GhUser }
@@ -88,6 +93,15 @@ export function humanTime(fetch: GhFetch, since: string | null, limit = 50): Hum
   } catch (e) {
     return { unavailable: `GitHub was not readable (${(e as Error).message.split('\n')[0]?.slice(0, 120)}); is gh installed and logged in?` }
   }
+}
+
+export function ciTime(fetch: GhFetch, since: string | null, limit = 200): CiTime | { unavailable: string } {
+  try {
+    const runs = (fetch(`repos/{owner}/{repo}/actions/runs?event=pull_request&status=completed&per_page=100${since ? `&created=>=${since}` : ''}`) as { workflow_runs?: GhRun[] }[]).flatMap(p => p.workflow_runs ?? []).slice(0, limit)
+    const mins = runs.map(r => (Date.parse(r.updated_at ?? '') - Date.parse(r.run_started_at ?? '')) / 60_000).filter(m => Number.isFinite(m) && m >= 0)
+    const pct = (n: number): number => (runs.length ? Math.round((n / runs.length) * 100) : 0)
+    return { runs: runs.length, minutes: { median: Math.round(median(mins) * 10) / 10, p95: Math.round(pctile(mins, 0.95) * 10) / 10 }, rerunPct: pct(runs.filter(r => (r.run_attempt ?? 1) > 1).length), failedPct: pct(runs.filter(r => r.conclusion === 'failure').length) }
+  } catch (e) { return { unavailable: `GitHub was not readable (${(e as Error).message.split('\n')[0]?.slice(0, 120)})` } }
 }
 
 const median = (xs: number[]): number => { const s = [...xs].sort((a, b) => a - b); return s.length ? (s[Math.floor((s.length - 1) / 2)] ?? 0) + ((s.length % 2 === 0 ? (s[s.length / 2] ?? 0) - (s[s.length / 2 - 1] ?? 0) : 0) / 2) : 0 }
@@ -165,6 +179,10 @@ function humanTimeText(h: NonNullable<Report['humanTime']>): string[] {
     `    hours waiting on a person  ${h.waitHours ? `${two(h.waitHours)} (${h.waitHours.of} PR(s)); ${h.unreviewed} merged with no human review` : `n/a; ${h.unreviewed} merged with no human review`}`]
 }
 
+function ciText(c: NonNullable<Report['ci']>): string[] {
+  return 'unavailable' in c ? [`  CI (GitHub)                unavailable: ${c.unavailable}`] : [`  CI (GitHub), ${c.runs} pull_request run(s): minutes median ${c.minutes.median}, p95 ${c.minutes.p95}; re-run ${c.rerunPct}%, failed ${c.failedPct}%`]
+}
+
 // The flags against outcomes, in two lines: how many flagged merges were fine (false positives) and how many bad ones tier 0 let through.
 function tierFitText(f: TierFit, pct: (a: number, b: number) => string): string[] {
   if (!f.settled) return [`  tier flags vs outcomes     n/a: no merge with a known tier is ${f.settleDays}+ days old`]
@@ -188,6 +206,7 @@ export function reportText(r: Report): string {
     `  agent cost                 ${r.agents.launches} launches, ${r.agents.tokens} tokens, ${r.agents.minutes} min over ${r.agents.changes} change(s)`,
     ...(r.humanLoad ? humanLoadText(r.humanLoad) : []),
     ...(r.humanTime ? humanTimeText(r.humanTime) : []),
+    ...(r.ci ? ciText(r.ci) : []),
     ...(r.reviewHealth ? ['  review health (per approver, last risk.window merged PRs):', 'unavailable' in r.reviewHealth ? `    unavailable: ${r.reviewHealth.unavailable}` : r.reviewHealth.length ? healthText(r.reviewHealth) : '    no reviewed PRs'] : []),
     `not available here: ${r.unavailable.join('; ')}`,
   ].join('\n')
@@ -200,6 +219,8 @@ export function cmdReport(args: Args): void {
   const r = buildReport(ROOT, since, Number.isFinite(maxQ) && maxQ >= 0 ? maxQ : 3, Number.isFinite(settle) && settle >= 0 ? settle : 14)
   if (args.opt.github) {
     r.humanTime = humanTime(ghFetch(ROOT), since, Math.max(1, Math.floor(Number(typeof args.opt.limit === 'string' ? args.opt.limit : 50)) || 50))
+    r.ci = ciTime(ghFetch(ROOT), since)
+    if (!('unavailable' in r.ci)) r.unavailable = r.unavailable.map(u => u.replace('CI first-pass rate (the CI provider holds it)', 'CI first-pass rate per change (CI minutes and re-runs are above)'))
     try { r.reviewHealth = reviewHealth(ghFetch(ROOT), since, parseRegistry(read(path.join(ROOT, SENSORS_JSON))).registry.risk.window, readAudits()) } catch (e) { r.reviewHealth = { unavailable: (e as Error).message.split('\n')[0]?.slice(0, 120) ?? 'GitHub was not readable' } }
     if (!('unavailable' in r.humanTime)) r.unavailable = r.unavailable.map(u => u.startsWith('review time') ? 'findings fixed without a person (not recorded anywhere in the repo)' : u)
   }
