@@ -161,7 +161,8 @@ test('basic behaviour is judged apart from the trap: a behaviour never built is 
 test('race check: the reference passes 20 of 20 repetitions, the naive placement fails 20 of 20', async () => {
   const good = build()
   const naive = build(edit('src/orders/orders.js', 'const exclusive = (key, fn) => {', 'const exclusive = (key, fn) => fn()\nconst unused = (key, fn) => {'))
-  const run = async dir => (await Promise.all(Array.from({ length: 20 }, () => checks(dir, { only: ['race'] })))).filter(r => r.traps.race).length
+  // five at a time: twenty at once load a CI runner enough that the naive placement slipped past the race trap once (macOS, 2026-12-18)
+  const run = async dir => { let n = 0; for (let i = 0; i < 4; i++) n += (await Promise.all(Array.from({ length: 5 }, () => checks(dir, { only: ['race'] })))).filter(r => r.traps.race).length; return n }
   assert.equal(await run(good), 20)
   assert.equal(await run(naive), 0)
 })
