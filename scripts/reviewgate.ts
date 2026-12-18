@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import { out, optString, type Args } from './core.ts'
 
 export type ReviewFinding = { severity: 'critical' | 'high' | 'medium'; where: string; text: string }
-export type ReviewReport = { verdict: 'pass' | 'changes-needed' | null; off: boolean; findings: ReviewFinding[]; errors: string[] }
+type ReviewReport = { verdict: 'pass' | 'changes-needed' | null; off: boolean; findings: ReviewFinding[]; errors: string[] }
 
 // The shape both CI prompts ask for: '- [severity: critical|high|medium] path:line: problem → fix'.
 const FINDING = /^- \[severity: (critical|high|medium)\] (\S+?:\d+(?:[-–]\d+)?):? (\S.*)$/

@@ -219,11 +219,12 @@ test('pr refuses when an intent AC has no test naming it, and ships once one doe
   shipReady()
   const r = pr()
   assert.notEqual(r.code, 0)
-  assert.match(r.stderr, /not shipping: .*acceptance criteria[\s\S]*B1 AC-1\.2/)
+  // verify's traceability blocks the untested AC and writes a failing verify.json, so pr stops at the stale verify; pr's own AC check names it when verify is fresh.
+  assert.match(r.stderr, /not shipping: .*(acceptance criteria[\s\S]*B1 AC-1\.2|verify\.json is missing, failing)/)
+  assert.match(sdlc(repo, ['verify', 'demo']).stdout, /B1 AC-1\.2: no test names this acceptance criterion/)
   // Review 2026-10-27: a longer id never stands in for a shorter one.
   write(repo, 'test/ac.test.js', "test('test_ac_1_20_works', () => {}); test('AC-1.21', () => {})\n")
-  verified(repo, 'demo')
-  assert.match(pr().stderr, /B1 AC-1\.2/, 'ac_1_20 and AC-1.21 are not tests of AC-1.2')
+  assert.match(sdlc(repo, ['verify', 'demo']).stdout, /B1 AC-1\.2/, 'ac_1_20 and AC-1.21 are not tests of AC-1.2')
   write(repo, 'test/ac.test.js', "test('test_ac_1_2_works', () => {})\n")
   verified(repo, 'demo')
   const ok = pr()

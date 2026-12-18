@@ -8,7 +8,7 @@ import { sha, read, exists, out, fail, now, writeAtomic, readJson, ownerOrFail, 
 import { roadmapDir } from './product.ts'
 import { normalise, prdBlocks, unquoted, AGENT_NAME, uncomment, type ChartFinding } from './chartcheck.ts'
 
-export type RoadmapRow = { id: string; line: number; quote: string; kind: 'planned' | 'deferred' | 'external' | 'context'; unit: string; sprint: number | null; depends: string[]; when: string; by: string; owner: string; reason: string; at: number }
+type RoadmapRow = { id: string; line: number; quote: string; kind: 'planned' | 'deferred' | 'external' | 'context'; unit: string; sprint: number | null; depends: string[]; when: string; by: string; owner: string; reason: string; at: number }
 export type Roadmap = { units: Map<string, { where: string; scope: string }>; rows: RoadmapRow[]; bad: { at: number; text: string }[] }
 
 const ROW = /^\s*[-*]\s+(R-\d+|context)\s+source\.md:(\d+)\s+"(.*?)"(?=\s+(?:unit=|deferred:|external:|[—–-]))\s+(.*)$/
@@ -86,9 +86,9 @@ export function sliceText(map: Roadmap, unit: string, sprint: number, stamp: str
     '## Owned elsewhere (not built here)', '', ...(elsewhere.length ? elsewhere.map(r => (r.kind === 'external' ? `- ${r.id}: external, owned by ${r.owner}` : `- ${r.id}: unit ${r.unit}, sprint ${r.sprint}`)) : ['none']), ''].join('\n')
 }
 
-export type RoadmapState = 'missing' | 'unapproved' | 'stale' | 'approved'
+type RoadmapState = 'missing' | 'unapproved' | 'stale' | 'approved'
 const stamp = (dir: string): string => sha(`${read(path.join(dir, 'roadmap.md'))}\0${read(path.join(dir, 'source.md'))}`)
-export function roadmapState(dir: string = roadmapDir): RoadmapState {
+function roadmapState(dir: string = roadmapDir): RoadmapState {
   if (!exists(path.join(dir, 'roadmap.md'))) return 'missing'
   const a = readJson<{ sha?: string }>(path.join(dir, 'approval.json'), {})
   return !a.sha ? 'unapproved' : a.sha === stamp(dir) ? 'approved' : 'stale'

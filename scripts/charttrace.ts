@@ -11,8 +11,8 @@ import { parseCases, parseLedger } from './chartcheck.ts'
 import { parseMap, conversionProblems } from './prdformat.ts'
 import { prdPath, sourcePath, conversionPath, ledgerPath, testplanDir } from './product.ts'
 
-export type TraceRow = { id: string; source: number[]; quote: string; behaviours: string[]; cases: string[]; tests: string[]; code: string[]; gap: string | null }
-export type Trace = { rows: TraceRow[]; lost: string[]; context: { line: number; quote: string; reason: string }[]; deferred: string[] }
+type TraceRow = { id: string; source: number[]; quote: string; behaviours: string[]; cases: string[]; tests: string[]; code: string[]; gap: string | null }
+type Trace = { rows: TraceRow[]; lost: string[]; context: { line: number; quote: string; reason: string }[]; deferred: string[] }
 
 export function traceOf(n: number): Trace {
   const intents = intentsOf(n), cases = parseCases(read(path.join(testplanDir(n), 'cases.md'))), ledger = exists(ledgerPath(n)) ? parseLedger(read(ledgerPath(n))) : []
