@@ -5,7 +5,17 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 
-const skill = fs.readFileSync(path.resolve(import.meta.dirname, '../skills/chart/SKILL.md'), 'utf8')
+const read = (p: string): string => fs.readFileSync(path.resolve(import.meta.dirname, '..', p), 'utf8')
+// The skill's conditional branches (roadmap mode, tier L parts) live in templates/ so a vendored copy gets them too (vendor copies only SKILL.md and templates/).
+const skill = ['skills/chart/SKILL.md', 'templates/chart-roadmap.md', 'templates/chart-parts.md'].map(read).join('\n')
+
+test('chart skill: roadmap mode and tier L parts are read on demand from templates/, so the always-loaded skill stays small', () => {
+  const main = read('skills/chart/SKILL.md')
+  assert.match(main, /\*\*Roadmap mode\*\* \(only when the person typed `--roadmap`, never your choice[^\n]*\$\{CLAUDE_PLUGIN_ROOT\}\/templates\/chart-roadmap\.md/)
+  assert.match(main, /On \*\*tier L\*\* read `\$\{CLAUDE_PLUGIN_ROOT\}\/templates\/chart-parts\.md`/)
+  assert.doesNotMatch(main, /\(a\) `S roadmap init/)
+  assert.ok(main.length < 20000, 'the always-loaded chart skill stays under 20 KB')
+})
 
 test('chart skill: a draft PRD path is converted to the sprint PRD, not a reason to stop', () => {
   assert.match(skill, /\*\*Take it as given\.\*\*[^\n]*\.rig\/product\/sprints\/sprint-<N>\/prd\.md/)
