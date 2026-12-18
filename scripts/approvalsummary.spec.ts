@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { makeRepo, sdlc, write, hook, ARCH_OK, IMPL_OK } from './testkit.ts'
 
 let repo: string
@@ -398,7 +399,7 @@ test('the CI row of a sealed chart names the revision the PR review covers and '
   cleanChart()
   sdlc(repo, ['chart', 'seal', '1'])
   const mod = path.resolve(import.meta.dirname, 'approvalsummary.ts')
-  const row = execFileSync(process.execPath, ['--disable-warning=ExperimentalWarning', '-e', `import(${JSON.stringify(mod)}).then(m => console.log(m.approvalRow('${S}/approval.json', 'chart-1', 'chart PR review', v => String(v))))`], { cwd: repo, encoding: 'utf8' }).trim()
+  const row = execFileSync(process.execPath, ['--disable-warning=ExperimentalWarning', '-e', `import(${JSON.stringify(pathToFileURL(mod).href)}).then(m => console.log(m.approvalRow('${S}/approval.json', 'chart-1', 'chart PR review', v => String(v))))`], { cwd: repo, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: repo } }).trim()
   assert.match(row, /^approval chart-1 sealed at [0-9a-f]{12}; decided by the independent review of the PR head$/)
 })
 

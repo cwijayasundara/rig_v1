@@ -56,8 +56,9 @@ function caseOutcomes(all: Case[], cmd: string, before?: (file: string) => void)
       if (!now || sha(now) !== sha(c.data)) return { id, status: 'missing' }
       const left = deadlineLeft() ?? 300_000 // inside verify's deadline: a case left unrun is missing, never passed
       if (left <= 0) return { id, status: 'missing' }
-      const r = spawnSync(cmd.replaceAll('{file}', shArg(f)), { shell: true, cwd: ROOT, env, stdio: 'ignore', timeout: Math.min(300_000, left) })
-      if (r.status === 126 || r.status === 127 || (r.error && !r.pid)) return { id, status: 'missing' }
+      const win = process.platform === 'win32' // cmd.exe says a missing runner in words on stderr and exits 1, where sh exits 127
+      const r = spawnSync(cmd.replaceAll('{file}', shArg(f)), { shell: true, cwd: ROOT, env, stdio: ['ignore', 'ignore', win ? 'pipe' : 'ignore'], timeout: Math.min(300_000, left) })
+      if (r.status === 126 || r.status === 127 || (r.error && !r.pid) || (win && r.status === 1 && /is not recognized as an internal or external command|cannot find the (path|file) specified/i.test(String(r.stderr)))) return { id, status: 'missing' }
       return { id, status: r.status === 0 ? 'passed' : 'failed' }
     } catch { return { id, status: 'missing' } } finally { fs.rmSync(dir, { recursive: true, force: true }) }
   })

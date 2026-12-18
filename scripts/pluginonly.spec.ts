@@ -41,7 +41,7 @@ test('init --plugin removes the standalone copy an earlier init --full wrote, ke
 })
 
 test('the README layout table says skills and agents under .claude/ exist only after init --full', () => {
-  const tpl = fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'templates', 'readme-rig.md'), 'utf8')
+  const tpl = fs.readFileSync(path.join(import.meta.dirname, '..', 'templates', 'readme-rig.md'), 'utf8')
   assert.match(tpl, /`\.claude\/commands\/rig\/` \|[^\n]*only after `init --full`/)
   assert.match(tpl, /`\.claude\/agents\/rig-\*\.md` \|[^\n]*only after `init --full`/)
 })

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { spawnSync } from 'node:child_process'
 
 const LIB = path.resolve(import.meta.dirname, '../templates/verify/lib.mjs')
@@ -11,7 +12,7 @@ const LIB = path.resolve(import.meta.dirname, '../templates/verify/lib.mjs')
 // Runs a driver body with the helper and returns the evidence it wrote.
 function run(body: string): { steps: Record<string, unknown>[]; dir: string } {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rig-trace-'))
-  fs.writeFileSync(path.join(dir, 'd.mjs'), `import { verify } from ${JSON.stringify(LIB)}\nawait verify('x', async ({ step, shot }) => {\n${body}\n})\n`)
+  fs.writeFileSync(path.join(dir, 'd.mjs'), `import { verify } from ${JSON.stringify(pathToFileURL(LIB).href)}\nawait verify('x', async ({ step, shot }) => {\n${body}\n})\n`)
   const r = spawnSync('node', [path.join(dir, 'd.mjs')], { env: { ...process.env, RIG_VERIFY_STATE: path.join(dir, 'state') }, encoding: 'utf8' })
   assert.equal(r.status, 0, r.stderr)
   return { steps: JSON.parse(fs.readFileSync(path.join(dir, 'state', 'evidence.json'), 'utf8')).steps, dir }

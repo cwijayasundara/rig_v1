@@ -346,7 +346,7 @@ test('pilot CI writes the by-ID report to the job summary, ids and counts only',
 })
 
 test('pilot CI: one required case whose toolchain is absent (exit 127) blocks while the others pass', () => {
-  pilotBase([1, 2].map(row).join('\n'), 'case {file} in *TC-2*) exit 127;; esac', { 'TC-1.test.js': PASS, 'TC-2.test.js': PASS })
+  pilotBase([1, 2].map(row).join('\n'), 'node -e "process.exit(/TC-2/.test(process.argv[1]) ? 127 : 0)" {file}', { 'TC-1.test.js': PASS, 'TC-2.test.js': PASS })
   const r = sdlc(repo, ['holdout', '--ci', '--base', 'main'])
   assert.equal(r.code, 1)
   assert.match(r.stdout, /passed \(1\): TC-1/)
