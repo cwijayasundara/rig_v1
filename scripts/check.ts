@@ -160,7 +160,7 @@ function ciScope(slug: string, base: string | null | undefined): ((file: string 
   return file => file !== undefined && (file.startsWith(own) || entries.some(e => e.endsWith('/') ? file.startsWith(e) : file === e || matchesAny(file, [e])))
 }
 
-// The PR supplies its own waivers.jsonl rows, so at CI harness-tamper on harness files and contracts findings are never waivable: harness changes land on the trunk first, and the behavioural gate stays independent.
+// The PR supplies its own waivers.jsonl rows, so at CI harness-tamper and contracts findings are never waivable: harness changes land on the trunk first.
 function applyWaivers(findings: Finding[], slugs: string[], ci?: { base: string | null | undefined }): CheckResult {
   const scopes = new Map(slugs.map(s => [s, ci ? ciScope(s, ci.base) : () => true] as const))
   // An exception ends: past its expiry a waiver no longer covers anything, so the finding it hid comes back.
@@ -315,10 +315,10 @@ function humanRowsAdded(base: string): string[] {
   return rows
 }
 
-// A PR file cannot prove who wrote an approval row (the model commits as the developer): CI asks GitHub for an approving review of the head commit by someone other than the author.
-// A lead named in the base config's humanApproval.selfApprovers may instead pass with the lead override: this run's `ai-review` job succeeded and its `lead-override` job
-// (gated by a GitHub Environment whose required reviewer clicks in the web UI) succeeded, both on the head commit.
-// The one path where a PR merges with no person (proposal 2026-10-27 B2, C2). Every input is the base's or GitHub's, never the PR's,
+// A PR file cannot prove who wrote an approval row (the model commits as the developer): CI asks GitHub for an approving review of the head by someone else.
+// A lead in the base config's humanApproval.selfApprovers may instead pass with the lead override: this run's `ai-review` and `lead-override` jobs
+// (gated by a GitHub Environment whose reviewer clicks in the web UI) succeeded on the head commit.
+// The one path where a PR merges with no person. Every input is the base's or GitHub's, never the PR's,
 // and every lookup that fails refuses: the unattended path fails closed.
 type Who = { body: string; number: number; author: string; sender: string; repo: string; headSha: string; sameRepo: boolean }
 type Pull = { body?: string | null; number?: number; user?: { login?: string }; head?: { sha?: string; repo?: { full_name?: string } } }
@@ -355,7 +355,7 @@ function tierZeroRefusal(ref: string, config: Registry, who: Who | null): string
   if (!config.humanApproval.trusted.includes(who.sender)) return `${who.sender || 'an unknown user'} (who triggered this run) is not trusted`
   let runs: { name?: string; conclusion?: string; head_sha?: string }[]
   try { runs = ghPages(`repos/${who.repo}/commits/${who.headSha}/check-runs?check_name=ai-review&per_page=100`).flatMap(p => (p as { check_runs?: typeof runs }).check_runs ?? []) } catch { return 'could not confirm ai-review (the job needs checks: read and GH_TOKEN)' }
-  if (!runs.some(r => r.name === 'ai-review' && r.conclusion === 'success' && r.head_sha === who.headSha)) return `ai-review has not passed on ${who.headSha.slice(0, 7)}`
+  if (process.env.RIG_AI_REVIEW === 'observe' || !runs.some(r => r.name === 'ai-review' && r.conclusion === 'success' && r.head_sha === who.headSha)) return `ai-review has not passed on ${who.headSha.slice(0, 7)} (or RIG_AI_REVIEW=observe)`
   let labelled: number[]
   try { labelled = revertLabelledPrs(who.repo) } catch { return 'could not list revert-labelled PRs' }
   return breaker(changeHistory(ROOT, labelled, ref, true), config.risk.window, config.risk.maxRevertRate) ?? ''
@@ -384,7 +384,7 @@ function leadOverride(gh: (route: string) => unknown[], repo: string, sha: strin
   if (!run) return 'the lead override needs GITHUB_RUN_ID (a rig-check workflow run)'
   let jobs: { name?: string; conclusion?: string; head_sha?: string }[]
   try { jobs = gh(`repos/${repo}/actions/runs/${run}/jobs?per_page=100`).flatMap(p => (p as { jobs?: typeof jobs }).jobs ?? []) } catch { return 'could not read this run\'s jobs (the job needs actions: read and GH_TOKEN)' }
-  const passed = (name: string): boolean => jobs.some(j => j.name === name && j.conclusion === 'success' && j.head_sha === sha)
+  const passed = (name: string): boolean => jobs.some(j => j.name === name && j.conclusion === 'success' && j.head_sha === sha) && (name !== 'ai-review' || process.env.RIG_AI_REVIEW !== 'observe')
   const missing = ['ai-review', 'lead-override'].filter(n => !passed(n))
   if (!missing.length) {
     // the click itself: GitHub records who approved which Environment for this run; an unprotected Environment has no such record
