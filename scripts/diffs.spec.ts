@@ -13,12 +13,13 @@ const inRepo = async <T>(repo: string, fn: () => T | Promise<T>): Promise<T> => 
 }
 // core.ts reads ROOT once at import: run the readers in a child with the repo as the project dir.
 import { spawnSync } from 'node:child_process'
+import { pathToFileURL } from 'node:url'
 const SCRIPTS = import.meta.dirname
 const run = (repo: string, code: string): { code: number | null; stdout: string; stderr: string } => {
   const r = spawnSync('node', ['--disable-warning=ExperimentalWarning', '--input-type=module', '-e', code], { cwd: repo, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: repo } })
   return { code: r.status, stdout: r.stdout, stderr: r.stderr }
 }
-const diffs = (call: string): string => `import * as d from ${JSON.stringify(path.join(SCRIPTS, 'diffs.ts'))}; try { console.log(JSON.stringify(${call})) } catch (e) { console.log('THROW ' + e.message) }`
+const diffs = (call: string): string => `import * as d from ${JSON.stringify(pathToFileURL(path.join(SCRIPTS, 'diffs.ts')).href)}; try { console.log(JSON.stringify(${call})) } catch (e) { console.log('THROW ' + e.message) }`
 void inRepo
 
 test('branchDiff of a bad ref throws and names the cause; a clean HEAD gives []', () => {

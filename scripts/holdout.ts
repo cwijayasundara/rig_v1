@@ -9,7 +9,7 @@ import { ROOT, skillRef, SENSORS_JSON, CHANGES, exists, read, out, fail, frontma
 import { holdoutDir, sprintRel } from './product.ts'
 import { parseRegistry } from './registry.ts'
 import { showAt } from './diffs.ts'
-import { shQuote } from './model.ts'
+import { shArg } from './model.ts'
 import { parseCases, requiredHoldouts } from './chartcheck.ts'
 import { deadlineLeft } from './runs.ts'
 
@@ -56,7 +56,7 @@ function caseOutcomes(all: Case[], cmd: string, before?: (file: string) => void)
       if (!now || sha(now) !== sha(c.data)) return { id, status: 'missing' }
       const left = deadlineLeft() ?? 300_000 // inside verify's deadline: a case left unrun is missing, never passed
       if (left <= 0) return { id, status: 'missing' }
-      const r = spawnSync(cmd.replaceAll('{file}', shQuote(f)), { shell: true, cwd: ROOT, env, stdio: 'ignore', timeout: Math.min(300_000, left) })
+      const r = spawnSync(cmd.replaceAll('{file}', shArg(f)), { shell: true, cwd: ROOT, env, stdio: 'ignore', timeout: Math.min(300_000, left) })
       if (r.status === 126 || r.status === 127 || (r.error && !r.pid)) return { id, status: 'missing' }
       return { id, status: r.status === 0 ? 'passed' : 'failed' }
     } catch { return { id, status: 'missing' } } finally { fs.rmSync(dir, { recursive: true, force: true }) }
