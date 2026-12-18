@@ -667,7 +667,7 @@ test('CI rejects an approval when the event names a commit that is not the one c
 })
 
 // The lead override: the base config names the PR author a self-approver; a fake gh answers the reviews route with none and the run's jobs route with `jobs`.
-const overrideRun = (jobs: { name: string; conclusion: string; head_sha?: string }[], selfApprovers = ['dev'], approvals: unknown[] = [{ state: 'approved', user: { login: 'Dev' }, environments: [{ name: 'rig-lead-override' }] }], editWorkflow = false) => {
+const overrideRun = (jobs: { name: string; conclusion: string; head_sha?: string }[], selfApprovers = ['dev'], approvals: unknown[] = [{ state: 'approved', user: { login: 'Dev' }, environments: [{ name: 'rig-lead-override' }] }], editWorkflow = false, observe = false) => {
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'rig-gh-'))
   gitIn(repo, 'checkout', '-q', 'main')
   write(repo, '.rig/sensors.json', JSON.stringify({ ...JSON.parse(fromOld({})), humanApproval: { selfApprovers } }) + '\n')
@@ -684,7 +684,7 @@ const overrideRun = (jobs: { name: string; conclusion: string; head_sha?: string
   fs.writeFileSync(path.join(bin, 'gh'), `#!/bin/sh\ncase "$*" in *approvals*) echo '${JSON.stringify([approvals])}' ;; *actions/runs*) echo '${body}' ;; *) echo '[[]]' ;; esac\n`, { mode: 0o755 })
   const ev = path.join(bin, 'event.json')
   fs.writeFileSync(ev, JSON.stringify({ repository: { full_name: 'o/r' }, pull_request: { number: 5, user: { login: 'dev' }, head: { sha } } }))
-  return sdlc(repo, ['check', '--at', 'ci', '--base', 'main', '--config-from', 'main'], { env: { PATH: `${bin}:${process.env.PATH}`, GITHUB_EVENT_PATH: ev, GITHUB_RUN_ID: '77' } })
+  return sdlc(repo, ['check', '--at', 'ci', '--base', 'main', '--config-from', 'main'], { env: { PATH: `${bin}:${process.env.PATH}`, GITHUB_EVENT_PATH: ev, GITHUB_RUN_ID: '77', ...(observe ? { RIG_AI_REVIEW: 'observe' } : {}) } })
 }
 const ok = (name: string) => ({ name, conclusion: 'success' })
 
@@ -743,7 +743,7 @@ test('an old commands waiver no longer silences a command sensor', () => {
 })
 
 // Risk tiers in CI (proposal 2026-10-27 B1, B2): the base config sets the knobs, the PR's diff and change record set the signals.
-const riskRun = (o: { enforce?: boolean; reviews?: unknown[]; files?: Record<string, string>; baseFiles?: Record<string, string>; remove?: string[]; sensors?: object; history?: (sha: () => string) => void; aiReview?: string; searchFails?: boolean; sender?: string; fork?: boolean; queue?: { baseFiles?: Record<string, string> }; message?: string; labels?: string[]; labelsFail?: boolean } = {}) => {
+const riskRun = (o: { enforce?: boolean; reviews?: unknown[]; files?: Record<string, string>; baseFiles?: Record<string, string>; remove?: string[]; sensors?: object; history?: (sha: () => string) => void; aiReview?: string; searchFails?: boolean; sender?: string; fork?: boolean; queue?: { baseFiles?: Record<string, string> }; message?: string; labels?: string[]; labelsFail?: boolean; observe?: boolean } = {}) => {
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'rig-gh-'))
   gitIn(repo, 'checkout', '-q', 'main')
   o.history?.(() => spawnSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).stdout.trim())
@@ -774,7 +774,7 @@ const riskRun = (o: { enforce?: boolean; reviews?: unknown[]; files?: Record<str
     return sdlc(repo, ['check', '--at', 'ci', '--base', 'main', '--config-from', 'main'], { env: { PATH: `${bin}:${process.env.PATH}`, GITHUB_EVENT_PATH: ev, GITHUB_EVENT_NAME: 'merge_group' } })
   }
   fs.writeFileSync(ev, JSON.stringify({ repository: { full_name: 'o/r' }, sender, pull_request: { number: 5, user: { login: 'dev' }, head: { sha, repo: { full_name: o.fork ? 'someone/fork' : 'o/r' } } } }))
-  return sdlc(repo, ['check', '--at', 'ci', '--base', 'main', '--config-from', 'main'], { env: { PATH: `${bin}:${process.env.PATH}`, GITHUB_EVENT_PATH: ev } })
+  return sdlc(repo, ['check', '--at', 'ci', '--base', 'main', '--config-from', 'main'], { env: { PATH: `${bin}:${process.env.PATH}`, GITHUB_EVENT_PATH: ev, ...(o.observe ? { RIG_AI_REVIEW: 'observe' } : {}) } })
 }
 const ACCESS = '# Architecture\n\n## Access\n\n| Action | Allowed | Interfaces | Intent |\n|---|---|---|---|\n| refund an order | admin | api | tiny |\n'
 
@@ -851,6 +851,13 @@ test('the unattended path fails closed: a fork, an untrusted pusher, an ai-revie
   assert.match(riskRun({ ...base, sender: 'mallory' }).stdout, /\[human-approval\][\s\S]*mallory \(who triggered this run\) is not trusted/)
   assert.match(riskRun({ ...base, aiReview: 'failure' }).stdout, /\[human-approval\][\s\S]*ai-review has not passed on/)
   assert.match(riskRun({ ...base, searchFails: true }).stdout, /\[human-approval\][\s\S]*could not list revert-labelled PRs/)
+})
+
+test('shadow mode: a passing ai-review is no evidence while RIG_AI_REVIEW=observe, for the tier-0 path and the lead override', { skip: !posix }, () => {
+  const base = { sensors: trusted, baseFiles: rung(3), files: tier0 }
+  assert.match(riskRun({ ...base, observe: true }).stdout, /\[human-approval\][\s\S]*ai-review has not passed on \w+ \(or RIG_AI_REVIEW=observe\)/)
+  assert.doesNotMatch(riskRun({ ...base }).stdout, /human-approval/, 'enforcing mode is unchanged')
+  assert.match(overrideRun([ok('ai-review'), ok('lead-override')], ['dev'], undefined, false, true).stdout, /needs the "ai-review" job to succeed/)
 })
 
 test('the merge queue re-checks the unattended path against the live base: lowering the rung stops a PR that was green', { skip: !posix }, () => {

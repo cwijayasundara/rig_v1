@@ -21,6 +21,18 @@ test('a well-formed review passes unless ## Findings has a critical or high item
   assert.equal(decide(`verdict: changes-needed\n## Findings\n- [severity: critical] a.py:1-4: injection → bind it\n`), 'block')
 })
 
+test('review-gate --observe warns and exits 0 on a block or an unusable review; without it both fail', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rig-obs-')), f = path.join(dir, 'r.md')
+  for (const text of [`verdict: changes-needed\n## Findings\n${H}\n`, 'the model ran out of turns']) {
+    fs.writeFileSync(f, text)
+    assert.equal(sdlc(dir, ['review-gate', f]).code, 1)
+    const r = sdlc(dir, ['review-gate', f, '--observe'])
+    assert.equal(r.code, 0, r.stdout)
+    assert.match(r.stdout, /::warning::observe-only, not blocking: the review/)
+    assert.doesNotMatch(r.stdout, /::error::/)
+  }
+})
+
 test('an answer that is not a usable review never passes', () => {
   const invalid: [string, string][] = [
     ['', 'empty'],

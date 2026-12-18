@@ -78,7 +78,7 @@ test('ai-review runs a security pass from the base branch and gates both reviews
   assert.match(steps[load]!.run ?? '', /git cat-file -e "origin\/\$BASE:\.rig\/bin\/reviewgate\.ts"[\s\S]*git show "origin\/\$BASE:\$f"/, 'the gate comes from the base')
   assert.ok(!hasSecret(steps[load]!.env) && !hasSecret(gate.env), 'no secret reaches the gate')
   for (const [f, label] of [['review.md', 'AI review'], ['security.md', 'security review']]) assert.match(gate.run ?? '', new RegExp(`G "\\$RUNNER_TEMP/${f}" "${label}"`), f)
-  assert.match(gate.run ?? '', /G\(\) \{ node --disable-warning=ExperimentalWarning "\$RUNNER_TEMP\/sdlc\/sdlc\.ts" review-gate "\$1" --label "\$2"; \}/)
+  assert.match(gate.run ?? '', /G\(\) \{ node --disable-warning=ExperimentalWarning "\$RUNNER_TEMP\/sdlc\/sdlc\.ts" review-gate "\$1" --label "\$2" \$\{\{ vars\.RIG_AI_REVIEW == 'observe' && '--observe' \|\| '' \}\}; \}/)
   assert.doesNotMatch(t, /awk '/, 'no Markdown grep decides the gate')
 })
 

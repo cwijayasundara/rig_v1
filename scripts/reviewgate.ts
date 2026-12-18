@@ -39,15 +39,15 @@ export function parseReviewReport(text: string): ReviewReport {
 export const reviewDecision = (r: ReviewReport): 'pass' | 'block' | 'invalid' =>
   r.errors.length ? 'invalid' : r.findings.some(f => f.severity !== 'medium') ? 'block' : 'pass'
 
-// review-gate <file> [--label <name>] [--evidence]: exit 0 on a pass; with --evidence, 0 on any valid review that was not the off switch.
+// review-gate <file> [--label <name>] [--evidence] [--observe]: exit 0 on a pass; with --evidence, 0 on any valid review that was not the off switch; with --observe a block or an unusable review is a warning and exits 0 (shadow mode).
 export function cmdReviewGate(args: Args): void {
-  const file = args.pos[0] ?? '', label = optString(args, 'label') ?? 'review'
+  const file = args.pos[0] ?? '', label = optString(args, 'label') ?? 'review', tag = args.opt.observe ? '::warning::observe-only, not blocking: ' : '::error::'
   let text = ''
   try { text = fs.readFileSync(file, 'utf8') } catch { /* missing: no verdict line */ }
   const r = parseReviewReport(text), d = reviewDecision(r)
   if (args.opt.evidence) { process.exitCode = d !== 'invalid' && !r.off ? 0 : 1; return }
   if (d === 'pass') return out(`the ${label} passed${r.off ? ' (rig is off)' : `: ${r.findings.length} medium finding(s) for the person`}`)
-  process.exitCode = 1
-  if (d === 'block') return out(`::error::the ${label} reported critical or high findings: ${r.findings.filter(f => f.severity !== 'medium').map(f => f.where).join(', ')}`)
-  out(`::error::the ${label} is not a usable review: ${r.errors.join('; ')}${r.errors[0] === 'no verdict line' ? ' (did claude run? check CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY)' : ''}`)
+  process.exitCode = args.opt.observe ? 0 : 1
+  if (d === 'block') return out(`${tag}the ${label} reported critical or high findings: ${r.findings.filter(f => f.severity !== 'medium').map(f => f.where).join(', ')}`)
+  out(`${tag}the ${label} is not a usable review: ${r.errors.join('; ')}${r.errors[0] === 'no verdict line' ? ' (did claude run? check CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY)' : ''}`)
 }

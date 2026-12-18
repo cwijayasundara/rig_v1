@@ -4,7 +4,7 @@
 # The checker and its config come from the BASE branch, so a PR cannot loosen the rules it is judged by.
 # ai-review runs on every PR from this repository (fork PRs have no secrets, so it is skipped there and a person reviews): a clean-context code review and a
 # security review (every new head is reviewed; a push after a review covers only the commits since the last reviewed one, given its findings so a fixed one closes and a closed one is not raised again; a rebase, a merge from the base or no saved review means a full review; a label change reuses a pass on the same head; a draft is reviewed when marked ready), each briefed from the BASE branch, failing on a critical or high item under ## Findings (## Pre-existing never fails it). Make "ai-review"
-# a required status check too. rig-check prints each PR's risk tier; with risk.enforce in the base .rig/sensors.json it requires one approval from someone
+# a required status check too. Shadow mode: set the repository variable RIG_AI_REVIEW=observe and ai-review only warns (a block or an unusable review never fails the job), while tier-0 merges and the lead override refuse it as evidence, so a person approves; grade its findings against the team's decisions, then delete the variable to enforce. rig-check prints each PR's risk tier; with risk.enforce in the base .rig/sensors.json it requires one approval from someone
 # other than the author on every PR, except a tier-0 PR by a trusted author at autonomy rung 3 while the revert breaker holds (humanApproval.everyTier true removes that exception: every PR needs a person). risk.hardCap true makes a diff over risk.maxLines a block at ship and CI; only a live size waiver lifts it. `init --protect --create` makes the branch protection real (one approving review, code owners, admins included). Two reviewers for tier 2 or risky paths is a branch-protection or ruleset setting (with CODEOWNERS), never this workflow.
 # With risk.enforce or humanApproval.everyTier on, the approving review must also answer the PR body's three check questions (lines `Q1:`, `Q2:`, `Q3:`, 10+ characters each), and a PR labelled `rig-hold` (set and lifted only by the auditor through `sdlc.ts audit`, read by rig-check through gh; an unreadable label list blocks) is held. On the lead-override path the self-approving lead answers in a COMMENTED review of the head commit (`Q1:`..`Q3:` lines), since GitHub does not let an author approve their own PR. Each person's latest non-comment review is the one that counts.
 # Lead override (off unless .rig/sensors.json on the base branch lists you under humanApproval.selfApprovers): label the PR rig-lead-override. The
@@ -143,7 +143,7 @@ jobs:
         run: |
           if [ "$SKIP" = true ]; then echo "a label change on a head that already passed ai-review: nothing to gate"; exit 0; fi
           # the base's gate: a critical or high item under ## Findings fails the job (## Pre-existing stood before this change, a medium finding is for the person), and so does any answer that is not a well-formed review
-          G() { node --disable-warning=ExperimentalWarning "$RUNNER_TEMP/sdlc/sdlc.ts" review-gate "$1" --label "$2"; }
+          G() { node --disable-warning=ExperimentalWarning "$RUNNER_TEMP/sdlc/sdlc.ts" review-gate "$1" --label "$2" ${{ vars.RIG_AI_REVIEW == 'observe' && '--observe' || '' }}; }
           ok=0
           G "$RUNNER_TEMP/review.md" "AI review" || ok=1
           G "$RUNNER_TEMP/security.md" "security review" || ok=1
@@ -199,7 +199,7 @@ jobs:
           CLAUDE_PROJECT_DIR: ${{ github.workspace }}
           BASE: ${{ github.base_ref || github.event.merge_group.base_ref }}
           GH_TOKEN: ${{ github.token }}
-        run: node --disable-warning=ExperimentalWarning "$RUNNER_TEMP/sdlc/sdlc.ts" check --at ci --base "origin/${BASE#refs/heads/}" --config-from "origin/${BASE#refs/heads/}"
+        run: RIG_AI_REVIEW=${{ vars.RIG_AI_REVIEW == 'observe' && 'observe' || '' }} node --disable-warning=ExperimentalWarning "$RUNNER_TEMP/sdlc/sdlc.ts" check --at ci --base "origin/${BASE#refs/heads/}" --config-from "origin/${BASE#refs/heads/}"
       - name: Hidden acceptance cases (holdout)
         if: ${{ !cancelled() && steps.load-checker.outcome == 'success' }}
         # runs EVERY case file in the base branch (the PR picks none and cannot edit them) against this PR's tree; prints only counts and case ids.

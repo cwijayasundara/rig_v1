@@ -7,6 +7,7 @@ import path from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { makeRepo, sdlc, hook, write, gitIn, fromOld, registry } from './testkit.ts'
 const WIN = process.platform === 'win32' // Windows has no exec bits and no /bin/sh
+delete process.env.CLAUDE_PROJECT_DIR // the Stop hook sets it; a plain `git commit` here would run the installed git hook against the real repo, not the temp one (sdlc() sets it per call)
 
 const SECRET = 'const apikey = "abcdefghijklmnop12345678"\n'
 let repo: string
