@@ -18,5 +18,5 @@ test('a skill that names AskUserQuestion lists it in allowed-tools', () => {
 
 test('start: a bare slug of a charted intent is resolved to its intent file', () => {
   const text = fs.readFileSync(path.join(dir, 'start', 'SKILL.md'), 'utf8')
-  assert.match(text, /bare `<slug>` that names a charted intent/)
+  assert.match(text, /A charted intent \(a bare `<slug>` with no change/)
 })

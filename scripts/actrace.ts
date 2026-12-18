@@ -24,7 +24,7 @@ export function namingText(source: string, keep: (n: number) => boolean = () => 
 
 // The test files naming a requirement id (AC-1.2 or ac_1_2, DR-3 or dr_3, any case). Every test file is read once.
 // Bounded on both sides, so ac_1_10 or AC-1.20 never counts as a test of AC-1.1 or AC-1.2.
-export function testsNaming(paths: Paths): (id: string) => string[] {
+function testsNaming(paths: Paths): (id: string) => string[] {
   const files = [...new Set([...(git(['ls-files']) ?? '').split('\n'), ...(git(['ls-files', '--others', '--exclude-standard']) ?? '').split('\n')])].filter(f => f && isTest(f, paths))
   const texts = files.map(f => { try { return { f, text: namingText(read(`${ROOT}/${f}`)).toLowerCase() } } catch { return { f, text: '' } } })
   return id => { const re = new RegExp(`(?<![a-z0-9.])${id.toLowerCase().replace('-', '[-_]').replace('.', '[._]')}(?![\\d.])`); return texts.filter(t => re.test(t.text)).map(t => t.f) }
