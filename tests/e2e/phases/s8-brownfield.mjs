@@ -86,7 +86,7 @@ async function cjs(out) {
   })
   await c.check("S8 cjs: the repo's own npm test is green after onboarding and runs only its own tests", () => {
     const r = sb.run('npm', ['test'])
-    const ran = /ℹ tests (\d+)/.exec(r.stdout)?.[1]
+    const ran = /(?:ℹ|#) tests (\d+)/.exec(r.stdout)?.[1]
     return (r.status === 0 && ran === '5') || `exit ${r.status}; ${ran ?? 'no'} tests ran: ${(r.stdout + r.stderr).trim().split('\n').slice(-3).join(' ')}`
   })
   await c.check('S8 cjs: no vendored template is a file a test runner collects (slice files end in .tmpl)', () => {
