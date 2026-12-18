@@ -315,3 +315,5 @@ export const revertLabelledPrs = (repo = '{owner}/{repo}', cwd?: string): number
 export const isHuman = (u: { login?: string; type?: string } | null | undefined): u is { login: string; type?: string } => Boolean(u?.login) && u?.type !== 'Bot' && !u?.login?.endsWith('[bot]')
 // One word for a POSIX shell: single-quoted, with each embedded quote closed, escaped and reopened.
 export const shQuote = (s: string): string => `'${s.replace(/'/g, `'\\''`)}'`
+// An argument for the shell spawnSync({ shell: true }) picks: cmd.exe on Windows knows double quotes only, never single ones.
+export const shArg = (s: string, win = process.platform === 'win32'): string => (win ? `"${s}"` : shQuote(s))

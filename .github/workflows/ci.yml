@@ -85,4 +85,6 @@ jobs:
       - run: npm ci || npm install
       # every pack's sast sensor runs Semgrep at commit, and CI=true makes a missing Semgrep block
       - run: pipx install semgrep==1.182.1
+      # the python stack fixture runs through uv, and --require all fails the job without it
+      - run: pipx install uv
       - run: npm run test:e2e:stacks -- --require all

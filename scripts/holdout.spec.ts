@@ -6,6 +6,7 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 import { makeRepo, sdlc, hook, write, gitIn, approvedChange } from './testkit.ts'
+import { shArg } from './model.ts'
 
 let repo: string
 const H = '.rig/product/sprints/sprint-1/holdout'
@@ -17,6 +18,12 @@ beforeEach(() => {
   repo = makeRepo(); sdlc(repo, ['init'])
   write(repo, '.rig/sensors.json', JSON.stringify({ sensors: [], holdout: 'node --test {file}' }))
   sdlc(repo, ['new', 'demo']); write(repo, '.rig/changes/demo/intent.md', intent('demo'))
+})
+
+// CI on Windows (2026-12-18): cmd.exe passed 'C:\\...\\TC-1.js' with its single quotes to node, so every case failed.
+test('a holdout file path is quoted for the shell that runs it: single quotes on POSIX, double quotes for cmd.exe', () => {
+  assert.equal(shArg('/tmp/a b/TC-1.js', false), "'/tmp/a b/TC-1.js'")
+  assert.equal(shArg('C:\\Temp\\a b\\TC-1.js', true), '"C:\\Temp\\a b\\TC-1.js"')
 })
 
 test('runs each holdout file separately and prints only the counts and the failing case ids', () => {
