@@ -5,6 +5,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 const brief = fs.readFileSync(path.resolve(import.meta.dirname, '../templates/review-brief.md'), 'utf8')
+// eval/review lines-cache-stale (2026-12-18): both arms missed a cache that add and remove never invalidated, because the brief said never to read unchanged code.
+test('the brief sends the reviewer to the writers of a derived value the change adds', () => {
+  assert.match(brief, /cache, memo or other derived value[^;]*writer of its source[^;]*read those writers/)
+})
 
 test('the brief is at most 60 lines and names its two placeholders', () => {
   assert.ok(brief.trimEnd().split('\n').length <= 60)
