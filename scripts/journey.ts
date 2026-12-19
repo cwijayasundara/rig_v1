@@ -6,6 +6,7 @@ import { ROOT, SENSORS_PATH, SDLC, MODEL_STATE, CHANGES, exists, readJson, skill
 import { activeSlug, awaitingReview, changeType, isShipped, nextStep, status, type Status } from './lifecycle.ts'
 import { latestAgents } from './modelstate.ts'
 import { readAutonomy } from './autonomy.ts'
+import { maturityLine } from './maturity.ts'
 import { queueNext } from './queue.ts'
 import { chartState, readyIntents, sprintIntents, sprintsKnown } from './chart.ts'
 import { testplanDir, prdHint, prdsInDocs, intentRel, prdPath } from './product.ts'
@@ -21,6 +22,7 @@ export type Journey = {
   initialised: boolean; kind: 'greenfield' | 'brownfield'; show: ('outer' | 'inner')[]; sprint: number | null
   outer: JourneyStep[]; inner: { slug: string; type: string; steps: JourneyStep[] } | null
   next: { command: string; by: 'model' | 'person'; why: string }; ready: string[]; rung: number; queue: string | null
+  maturity: string | null // the levels a person set, "plan walk, build crawl" (maturity.ts); null when none is set
 }
 
 // Brownfield is the repo init indexed (`wiki init` writes wiki.json); everything else entered empty.
@@ -87,7 +89,7 @@ export function journey(i: { gates: { plan: boolean }; tree: string | null }): J
     return shipped === slugs.length ? { command: exists(path.join(ROOT, hint(n + 1))) ? `${k('chart')} ${n + 1} @${hint(n + 1)}` : `add the PRD at ${hint(n + 1)}, then ${k('chart')} ${n + 1} @${hint(n + 1)}`, by: 'person', why: `sprint ${n} is shipped` } : { command: 'a change in flight must ship first', by: 'person', why: 'the remaining intents wait on their dependencies' }
   })()
   const next: Journey['next'] = act && st ? { command: nextStep(act, st), by: st === 'approve' || st === 'review' ? 'person' : 'model', why: `change ${act}` } : outerNext
-  return { agents: latestAgents(MODEL_STATE), initialised, kind, show, sprint: initialised ? n : null, outer, inner: act && st ? { slug: act, type: changeType(act), steps: innerSteps(st, i.gates.plan, act, exists(path.join(CHANGES, act, 'review.md'))) } : null, next, ready, rung: readAutonomy().rung, queue }
+  return { agents: latestAgents(MODEL_STATE), initialised, kind, show, sprint: initialised ? n : null, outer, inner: act && st ? { slug: act, type: changeType(act), steps: innerSteps(st, i.gates.plan, act, exists(path.join(CHANGES, act, 'review.md'))) } : null, next, ready, rung: readAutonomy().rung, queue, maturity: maturityLine(ROOT) }
 }
 
 // The steps whose detail is drawn on the rail: the intent count and the build count.
@@ -98,6 +100,7 @@ export function journeyText(j: Journey): string {
     ...(j.show.includes('outer') ? [`sprint ${j.sprint ?? '-'}  ${row(j.outer)}`] : []),
     ...(j.show.includes('inner') && j.inner ? [`change ${j.inner.slug}  ${row(j.inner.steps)}`] : []),
     `rung ${j.rung} · queue: ${j.queue ?? 'none'}`,
+    ...(j.maturity ? [`maturity: ${j.maturity}`] : []),
     `next: ${j.next.command}${j.next.by === 'person' ? '  (a person)' : ''}`,
   ].join('\n')
 }
