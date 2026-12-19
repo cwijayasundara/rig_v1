@@ -46,7 +46,7 @@ import { cmdClaims } from './claims.ts'
 import { protect } from './protect.ts'; import { cmdAudit } from './audit.ts'
 import { cmdApp, draftApps, appStates } from './app.ts'; import { cmdAppDiff } from './appdiff.ts'; import { cmdInterrogate } from './interrogate.ts'
 import { CHART_RE, conversionMapOf, intentOf, intentReady, chartFindings, chartState, writeChartApproval, PR_SEAL, chartDigest, chartReport, readyIntents, planRows, writePlan, sprintPlan, chartFiles, intentSettled, nextChart, sprintsKnown, sprintIntents, chartReview, chartOpenFindings, chartSizeText, chartDone, waiveChartFinding, changeRequirements, PRD_RE, isConverted, conversionRefusal } from './chart.ts'
-import { journey, journeyText } from './journey.ts'; import { cmdIntentRecord, cmdIntentProject, cmdIntentAdjudicate } from './intentmapio.ts'; import { cmdIntentRecheck } from './intentrecheck.ts'; import { cmdTestsFreeze } from './testfreeze.ts'
+import { journey, journeyText } from './journey.ts'; import { cmdMaturity } from './maturity.ts'; import { cmdIntentRecord, cmdIntentProject, cmdIntentAdjudicate } from './intentmapio.ts'; import { cmdIntentRecheck } from './intentrecheck.ts'; import { cmdTestsFreeze } from './testfreeze.ts'
 import { TYPES, changeDir, newChange, setActive, activeSlug, isShipped, status, nextStep, changeType, approvalRefusal, approvalState, readApproval, freezeRecord, writeApproval } from './lifecycle.ts'
 
 // ---------- commands ----------
@@ -469,7 +469,7 @@ const COMMANDS: Record<string, (args: Args) => void> = {
   sensors: () => cmdSensors(),
   wiki: args => cmdWiki(args), dream: args => cmdDream(args),
   learn: args => cmdLearn(args),
-  report: cmdReport, problem: cmdProblem, targets: args => cmdTargets(args),
+  report: cmdReport, problem: cmdProblem, targets: args => cmdTargets(args), maturity: args => cmdMaturity(args),
   arch: cmdArch,
   queue: cmdQueue,
   app: args => (args.pos[0] === 'diff' ? cmdAppDiff(args) : cmdApp(args)),

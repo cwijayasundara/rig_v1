@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **A maturity level per stage** (design `docs/superpowers/specs/2026-12-19-maturity-ladder-design.md`; Step 2 of "The path to an AI-native SDLC"). `sdlc maturity [show|set <stage> <crawl|walk|run> --why "<text>"]` records a person's Crawl / Walk / Run level for plan, design, build, test, deploy and maintain in `.rig/maturity.json` (set is person-only), prints the next level's change per stage and lists the longest-waiting stage (from `report --stages`) first; `status --journey` shows the levels. Also adds the human-only `/rig:targets` and `/rig:maturity` skills: `targets set` already told the person to run `/rig:targets`, which did not exist.
+
 - **Targets, the longest wait and the pilot verdict** (design `docs/superpowers/specs/2026-12-19-targets-stages-pilot-design.md`; Steps 1 to 3 of "The path to an AI-native SDLC"). `sdlc targets set|baseline|show` keeps one speed number and one quality number and a baseline in `.rig/targets.json` (set and baseline are person-only). `sdlc report --stages` shows the wait per stage from git and the change records and names the bottleneck; `sdlc report --pilot` gives expand, add-tests, recheck-bottleneck or back-to-shadow against the baseline. Stages git cannot see are listed as unavailable. Plain `sdlc report` is unchanged.
 
 - **A requirement is no longer met by another sprint's test.** Ids restart in every sprint's PRD, but `chart trace`, `pr` and the ship and CI check looked for an id in every test file, so sprint 2's AC-1.1 passed on sprint 1's AC-1.1 test. When sprints share an id, a test file that only the other sprint's changes committed does not count. A sprint closed as `MET` before this may now show a gap: run `chart trace <N>` again after the upgrade.
