@@ -11,6 +11,11 @@ import { updateKnownRed, activeSensors, commandFor } from './registry.ts'
 import { uncoveredTestScripts, scriptSensor, scriptCommand } from './testscripts.ts'
 
 
+// The AI-native SDLC article's prerequisite: tests that run in one command, in under about 2 minutes, so an agent can check its own work.
+// A note, never a failure: knownRed and the gate are untouched.
+export const SLOW_TEST_MS = 120_000
+export const slowNote = (id: string, ms: number): string | null => (id === 'unit' && ms > SLOW_TEST_MS ? `unit: the tests took ${Math.round(ms / 1000)} s; past about 2 minutes agents wait on them, so find a faster subset for the area you change` : null)
+
 export function cmdBaseline(): void {
   const file = path.join(ROOT, SENSORS_JSON)
   if (!fs.existsSync(file)) fail(`no .rig/sensors.json: write it first (${skillRef('init')}, Sensors step)`)
@@ -29,6 +34,8 @@ export function cmdBaseline(): void {
     const tests = r.exit !== 0 ? failingTests(text, s.failed ?? '') : []
     if (r.exit !== 0) red.push(...(tests.length ? tests.map(t => `${s.id}:${t}`) : [s.id]))
     rows.push(`${s.id}: ${r.exit === 0 ? 'pass' : `fail (exit ${r.exit}) → knownRed${tests.length ? ` by test (${tests.length})` : ''}`} in ${r.ms} ms`)
+    const slow = slowNote(s.id, r.ms)
+    if (slow) rows.push(slow)
   }
   // A test script no sensor runs is a rule nothing checks, and a rig-on session runs only edit and turn sensors: baseline registers
   // each one itself, at turn when its run finished fast, else at ci (ship runs it). A fast one that failed goes into knownRed.

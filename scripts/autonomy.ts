@@ -6,6 +6,7 @@ import path from 'node:path'
 import { ROOT, SDLC, AUTONOMY_JSON, SLUG_RE, exists, read, readJson, now, out, fail, ownerOrFail, skillRef, writeAtomic, type Args} from './core.ts'
 import { shippedChanges, mineCandidates, waiversOf, findingsSection } from './learnmine.ts'
 import { parseRegistry } from './registry.ts'
+import { changeHistory } from './reverts.ts'
 
 export type Autonomy = { rung: 0 | 1 | 2 | 3; since: string; deferred: string[]; history: { at: string; by: string; from: number; to: number; why: string }[] }
 
@@ -60,6 +61,10 @@ export function proposeRung(root = ROOT): { to: number; why: string } | null {
   const waivers = waiversOf(root)
   const newest = ships.at(-1)
   if (rung > 0) {
+    // Step 3 of the AI-native SDLC article: pause when reverts rise. A proposal only; the person moves the rung.
+    const { window, maxRevertRate } = parseRegistry(read(path.join(root, '.rig', 'sensors.json'))).registry.risk
+    const recent = changeHistory(root).slice(-window), bad = recent.filter(m => m.reverted || m.fixedBy.length).length
+    if (recent.length >= 5 && bad / recent.length > maxRevertRate) return { to: rung - 1, why: `reverts rose: ${bad} of ${recent.length} recent merges reverted or fixed forward (over risk.maxRevertRate ${maxRevertRate})` }
     if (newest && waivers.some(w => w.slug === newest.slug)) return { to: rung - 1, why: `waived block in ${newest.slug}` }
     const repeated = mineCandidates(root)[0]
     if (repeated) return { to: rung - 1, why: `repeated finding: ${repeated.key}` }
