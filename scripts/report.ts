@@ -12,6 +12,8 @@ import { summarise, type HumanRow } from './humanload.ts'
 import { reviewHealth, healthText, readAudits, type Health } from './audit.ts'
 import { parseRegistry } from './registry.ts'
 import { agentRows } from './agents.ts'
+import { stageRows, stageWaits, bottleneck, windowOf, readTargets, pilotVerdict, type StageWait } from './stages.ts'
+export { cmdTargets } from './stages.ts' // registered in sdlc.ts beside report (that file is at its 500-line cap)
 
 type Report = {
   merged: number; shipped: number; since: string | null // merged: every change whose pr.md a merge added; shipped: those whose records are still in the tree (a revert removes them)
@@ -212,8 +214,41 @@ export function reportText(r: Report): string {
   ].join('\n')
 }
 
+// `report --stages` and `report --pilot` (design 2026-12-19-targets-stages-pilot-design.md): only these sections print, so plain `report` is unchanged.
+function cmdStagesPilot(args: Args, since: string | null): void {
+  const lines: string[] = [], json: Record<string, unknown> = {}
+  if (args.opt.stages) {
+    const waits = stageWaits(stageRows(ROOT, since))
+    if (args.opt.github) {
+      const h = humanTime(ghFetch(ROOT), since), c = ciTime(ghFetch(ROOT), since)
+      const hw = 'unavailable' in h ? null : h.waitHours, cm = 'unavailable' in c ? null : c.minutes.median
+      waits.splice(2, 0, hw ? { stage: 'review wait (GitHub)', median: hw.median, of: hw.of } : { stage: 'review wait (GitHub)', median: null, of: 0, unavailable: 'GitHub was not readable' },
+        cm !== null ? { stage: 'CI (GitHub)', median: Math.round((cm / 60) * 10) / 10, of: (c as { runs: number }).runs } : { stage: 'CI (GitHub)', median: null, of: 0, unavailable: 'GitHub was not readable' })
+    }
+    const top = bottleneck(waits), { targets } = readTargets(ROOT)
+    const owner = top ? (targets?.stageOwners?.[top.stage] ?? targets?.owner ?? 'no owner set') : null
+    json.stages = { waits, bottleneck: top, owner }
+    lines.push('stages (median hours waiting):', ...waits.map((w: StageWait) => `  ${w.stage.padEnd(26)} ${w.median === null ? `unavailable: ${w.unavailable}` : `median ${w.median}h of ${w.of} change(s)`}`),
+      top ? `bottleneck: ${top.stage} (${top.median}h median), owner: ${owner}` : 'bottleneck: none measurable yet (no merged change with dates to time)')
+  }
+  if (args.opt.pilot) {
+    const days = Math.max(1, Math.floor(Number(typeof args.opt.days === 'string' ? args.opt.days : 30)) || 30)
+    const { targets, malformed } = readTargets(ROOT)
+    const w = windowOf(ROOT, days)
+    json.pilot = { days, window: w, targets, malformed }
+    if (!targets?.baseline) lines.push(`pilot: no ${targets ? 'baseline' : 'targets'} yet${malformed ? ' (.rig/targets.json is malformed)' : ''}. A person runs: targets set --speed <hours> --revert-rate <pct>, then targets baseline`)
+    else {
+      const v = pilotVerdict(targets, w)
+      json.pilot = { ...(json.pilot as object), verdict: v }
+      lines.push(`pilot, last ${days} day(s): ${w.n} merged change(s), median ${w.speedMedian ?? 'n/a'}h, revert rate ${Math.round(w.revertRate * 100)}%`, `baseline: ${targets.baseline.n} change(s), median ${targets.baseline.speedMedian}h, revert rate ${Math.round(targets.baseline.revertRate * 100)}%`, `verdict: ${v.verdict} (${v.why})`)
+    }
+  }
+  out(args.opt.json ? JSON.stringify(json) : lines.join('\n'))
+}
+
 export function cmdReport(args: Args): void {
   const since = typeof args.opt.since === 'string' ? args.opt.since : null
+  if (args.opt.stages || args.opt.pilot) return cmdStagesPilot(args, since)
   const maxQ = Number(typeof args.opt['max-questions'] === 'string' ? args.opt['max-questions'] : 3)
   const settle = Number(typeof args.opt['settle-days'] === 'string' ? args.opt['settle-days'] : 14)
   const r = buildReport(ROOT, since, Number.isFinite(maxQ) && maxQ >= 0 ? maxQ : 3, Number.isFinite(settle) && settle >= 0 ? settle : 14)

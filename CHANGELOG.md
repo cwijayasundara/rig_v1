@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Targets, the longest wait and the pilot verdict** (design `docs/superpowers/specs/2026-12-19-targets-stages-pilot-design.md`; Steps 1 to 3 of "The path to an AI-native SDLC"). `sdlc targets set|baseline|show` keeps one speed number and one quality number and a baseline in `.rig/targets.json` (set and baseline are person-only). `sdlc report --stages` shows the wait per stage from git and the change records and names the bottleneck; `sdlc report --pilot` gives expand, add-tests, recheck-bottleneck or back-to-shadow against the baseline. Stages git cannot see are listed as unavailable. Plain `sdlc report` is unchanged.
+
 - **A requirement is no longer met by another sprint's test.** Ids restart in every sprint's PRD, but `chart trace`, `pr` and the ship and CI check looked for an id in every test file, so sprint 2's AC-1.1 passed on sprint 1's AC-1.1 test. When sprints share an id, a test file that only the other sprint's changes committed does not count. A sprint closed as `MET` before this may now show a gap: run `chart trace <N>` again after the upgrade.
 - **A plan is told which earlier requirements sit behind the files it touches** (design `docs/superpowers/specs/2026-12-17-requirement-lookup-and-lsp-design.md`). `approve <slug> --check` and `dependents <slug>` list, per file, the earlier sprint, intent, requirement ids and tests, computed from git. A notice, not a gate.
 - **`init --stack` names the stack's language server plugin**, and how to install its server when it is not on the PATH. Optional; nothing is installed or switched on.
