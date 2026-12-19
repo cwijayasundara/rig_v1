@@ -8,6 +8,7 @@ import { ROOT, SDLC, SENSORS_JSON, git, exists, read, writeAtomic, type Args } f
 import { parseRegistry } from './registry.ts'
 import { trunkRef } from './off.ts'
 import type { Finding } from './model.ts'
+import { activeSlug } from './lifecycle.ts'
 
 const gateMode = (): 'enforce' | 'observe' => {
   const text = git(['show', `${trunkRef()}:${SENSORS_JSON}`])
@@ -45,7 +46,8 @@ export function cmdTrailer(args: Args): void {
     if (v.tree && v.verdict && v.tree === git(['write-tree'])) verdict = v.verdict
   } catch { /* no verdict: none */ }
   if (file) fs.rmSync(file, { force: true })
-  git(['interpret-trailers', '--in-place', '--if-exists', 'replace', '--trailer', `Rig-Verified: ${verdict}`, msg])
+  const change = activeSlug() // links the commit to its change record (the article's source-of-truth note); no active change, no trailer
+  git(['interpret-trailers', '--in-place', '--if-exists', 'replace', '--trailer', `Rig-Verified: ${verdict}`, ...(change ? ['--trailer', `Rig-Change: ${change}`] : []), msg])
 }
 
 // Observe mode at commit: demote what would block (tamper and config errors stay), log it, and return how many were let through.
