@@ -67,7 +67,7 @@ What the extra cost buys is a trail and a set of gates, not a better first draft
 - the intent and its numbered behaviours in writing, and a plan committed and checked before any code, with the contracts held still (a person approves it too with `gates.plan: true`);
 - a test that failed first, and checks that stop a failing test being "fixed" by editing the test;
 - verify evidence, the risk tier and what the checks would miss in the PR body, for the reviewer;
-- a review (Opus) only where the change is risky, so a small change is not reviewed twice for nothing.
+- a local review (Opus) before the PR opens only where the change is risky (none at tier 0), so a small change is not reviewed twice for nothing; CI's `ai-review` still reviews every PR from the repository once, because rig-check is the trust boundary.
 
 Use rig when changes need that trail: several people review each other's work, contracts or protected paths are touched, or a team needs to see why a change was made. For a solo, small, fast change, plain Claude Code is faster and cheaper. Not yet shown: a lift on a model that fails the task bare, or on work that drifts across sessions.
 
