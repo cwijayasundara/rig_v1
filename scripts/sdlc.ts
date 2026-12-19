@@ -28,7 +28,7 @@ import { declareStack } from './stackinit.ts'
 import { cmdSync } from './sync.ts'
 import { cmdWiki } from './wiki.ts'; import { cmdDream } from './dream.ts'
 import { cmdLearn } from './learn.ts'
-import { cmdReport, cmdProblem } from './report.ts'
+import { cmdReport, cmdProblem, cmdTargets } from './report.ts'
 import { cmdArch, layerState, layerStateText } from './arch.ts'; import { cmdRoadmap, approveRoadmap } from './roadmap.ts'
 import { cmdQueue, conflictsFor } from './queue.ts'
 import { intentScope } from './scope.ts'
@@ -469,7 +469,7 @@ const COMMANDS: Record<string, (args: Args) => void> = {
   sensors: () => cmdSensors(),
   wiki: args => cmdWiki(args), dream: args => cmdDream(args),
   learn: args => cmdLearn(args),
-  report: cmdReport, problem: cmdProblem,
+  report: cmdReport, problem: cmdProblem, targets: args => cmdTargets(args),
   arch: cmdArch,
   queue: cmdQueue,
   app: args => (args.pos[0] === 'diff' ? cmdAppDiff(args) : cmdApp(args)),

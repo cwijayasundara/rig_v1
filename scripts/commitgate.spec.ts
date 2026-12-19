@@ -6,6 +6,9 @@ import path from 'node:path'
 import { makeRepo, sdlc, write, gitIn, registry } from './testkit.ts'
 import { parseRegistry, weakensRegistry } from './registry.ts'
 
+// The git hooks these specs run use CLAUDE_PROJECT_DIR when it is set, and the Stop hook sets it to the real repo: a hook would then judge that repo, not the test's.
+delete process.env.CLAUDE_PROJECT_DIR
+
 const SECRET = 'const apikey = "abcdefghijklmnop12345678"\n'
 let repo: string
 const stage = (rel: string, text: string): void => { write(repo, rel, text); gitIn(repo, 'add', rel) }

@@ -184,3 +184,29 @@ test('report prints the tier fit, and n/a when no merge has settled', () => {
   assert.match(reportText(later), /tier flags vs outcomes\s+2 merge\(s\) 14\+ days old: 1 flagged \(tier 1-2\), 1 of them never reverted or fixed forward \(false positives 100%\)\n\s+1 reverted or fixed forward, 1 of them at tier 0 \(missed 100%\)/)
   assert.match(reportText(buildReport(dir, null, 3, 14, Date.parse('2026-11-05T00:00:00Z'))), /tier flags vs outcomes\s+n\/a: no merge with a known tier is 14\+ days old/)
 })
+
+test('report --stages names the longest wait and lists the stages git cannot see as unavailable', () => {
+  const r = sdlc(repo, ['report', '--stages'])
+  assert.equal(r.code, 0)
+  assert.match(r.stdout, /plan and design\s+median 3h of 2 change\(s\)/)
+  assert.match(r.stdout, /build, test and review\s+median 7h of 2 change\(s\)/)
+  assert.match(r.stdout, /merged to live\s+unavailable: the deployment logs hold it/)
+  assert.match(r.stdout, /bottleneck: build, test and review \(7h median\), owner: no owner set/)
+  assert.doesNotMatch(r.stdout, /rig report/, 'only the stage section prints')
+})
+
+test('report --stages on a repo with no merges names no bottleneck', () => {
+  const r = sdlc(makeRepo(), ['report', '--stages'])
+  assert.equal(r.code, 0); assert.match(r.stdout, /bottleneck: none measurable yet/)
+})
+
+test('report --pilot without targets says what to run; with a baseline it prints a verdict line', () => {
+  const none = sdlc(repo, ['report', '--pilot']); assert.equal(none.code, 0); assert.match(none.stdout, /pilot: no targets yet.*targets set/)
+  const human = { env: { SDLC_HUMAN: '1' } }
+  assert.equal(sdlc(repo, ['targets', 'set', '--speed', '8', '--revert-rate', '50'], human).code, 0)
+  assert.match(sdlc(repo, ['report', '--pilot']).stdout, /pilot: no baseline yet/)
+  assert.equal(sdlc(repo, ['targets', 'baseline'], human).code, 0)
+  const r = sdlc(repo, ['report', '--pilot', '--days', '3650'])
+  assert.match(r.stdout, /3 merged change\(s\)[\s\S]*baseline: 3 change\(s\)[\s\S]*verdict: too-few \(3 change\(s\) in the window; at least 5/)
+  assert.equal(JSON.parse(sdlc(repo, ['report', '--pilot', '--days', '3650', '--json']).stdout).pilot.verdict.verdict, 'too-few')
+})
